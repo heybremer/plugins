@@ -84,6 +84,19 @@ if ($action !== '' && Form::validateToken()) {
                         'is' => \mb_substr(\trim((string)($_POST['cInjectSelector'] ?? '')), 0, 255),
                     ]
                 );
+                $next = (string)($_POST['cNextDesign'] ?? '');
+                $next = isset(DiscountService::DESIGNS[$next]) && $next !== $design ? $next : '';
+                $nAt  = bf_dt_db((string)($_POST['dNextAt'] ?? ''));
+                $db->executeQueryPrepared(
+                    'UPDATE ' . DiscountService::T_SETTINGS . ' SET cNextDesign = :nd, dNextAt = :na, dNextEnd = :ne, cNextSub = :ns',
+                    [
+                        'nd' => $next !== '' && $nAt !== null ? $next : '',
+                        'na' => $next !== '' ? $nAt : null,
+                        'ne' => $next !== '' ? bf_dt_db((string)($_POST['dNextEnd'] ?? '')) : null,
+                        'ns' => $next !== '' ? \mb_substr(\trim((string)($_POST['cNextSub'] ?? '')), 0, 512) : '',
+                    ]
+                );
+                $svc->syncLandingMeta($design);
                 $r     = $svc->applyAll();
                 $msg[] = 'Einstellungen gespeichert. Rabatt aktiv für ' . $r['target'] . ' Artikel/Kundengruppen-Kombinationen.';
             }
@@ -414,6 +427,33 @@ $lastApply = $svc->getMeta('last_apply');
                         });
                     });
                     </script>
+                </div>
+                <div class="form-group border rounded p-3">
+                    <label><strong>Themenwechsel planen</strong> <small class="text-muted">(optional, z. B. am 25.12. auf Weihnachts-Sale)</small></label>
+                    <div class="form-row">
+                        <div class="col-md-3">
+                            <label for="bfNd" class="small">Neues Thema</label>
+                            <select class="form-control" id="bfNd" name="cNextDesign">
+                                <option value="">– kein Wechsel –</option>
+                                <?php foreach (DiscountService::DESIGNS as $dk => $dv) { ?>
+                                    <option value="<?= bf_h($dk) ?>"<?= $s['nextDesign'] === $dk ? ' selected' : '' ?>><?= bf_h($dv['label']) ?></option>
+                                <?php } ?>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="bfNa" class="small">Wechsel am</label>
+                            <input class="form-control" type="datetime-local" id="bfNa" name="dNextAt" value="<?= bf_h(bf_dt_in($s['nextAt'])) ?>">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="bfNe" class="small">Neues Ende (optional)</label>
+                            <input class="form-control" type="datetime-local" id="bfNe" name="dNextEnd" value="<?= bf_h(bf_dt_in($s['nextEnd'])) ?>">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="bfNs" class="small">Neuer Untertitel (optional)</label>
+                            <input class="form-control" id="bfNs" name="cNextSub" maxlength="512" value="<?= bf_h($s['nextSub']) ?>">
+                        </div>
+                    </div>
+                    <small class="form-text text-muted">Zum Zeitpunkt wechseln Thema, Titel/Meta der Landingpage und ggf. Ende/Untertitel automatisch; die Rabatte werden innerhalb von 10&nbsp;Minuten neu angewendet.</small>
                 </div>
                 <div class="form-row">
                     <div class="col-md-6 form-group">

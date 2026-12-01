@@ -120,6 +120,7 @@ final class DiscountService
             'title'  => ['BLACK', 'FRIDAY'],
             'home'   => 'BLACK FRIDAY',
             'deal'   => 'BLACK FRIDAY DEAL',
+            'icon'   => '',
             'slug'   => 'blackfriday',
             'page'   => [
                 'meta'  => 'landing_link',
@@ -139,6 +140,7 @@ final class DiscountService
             'title'  => ['ADVENTS', 'ANGEBOTE'],
             'home'   => 'ADVENTSANGEBOTE',
             'deal'   => 'ADVENTSANGEBOT',
+            'icon'   => '🎄',
             'slug'   => 'weihnachten',
             'page'   => [
                 'meta'  => 'landing_link_advent',
@@ -158,7 +160,16 @@ final class DiscountService
             'title'  => ['WEIHNACHTS', 'SALE'],
             'home'   => 'WEIHNACHTS-SALE',
             'deal'   => 'WEIHNACHTS-DEAL',
+            'icon'   => '🎁',
             'slug'   => 'weihnachten',
+            'page'   => [
+                'meta'  => 'landing_link_advent',
+                'ident' => 'womosi_weihnachten',
+                'name'  => 'Weihnachts-Sale',
+                'title' => 'Weihnachts-Sale | Bremer Sitzbezüge',
+                'mtitle' => 'Weihnachts-Sale – Sitzbezüge stark reduziert | Bremer Sitzbezüge',
+                'mdesc' => 'Weihnachts-Sale bei Bremer Sitzbezüge: Auto- und Wohnmobil-Sitzbezüge zwischen den Jahren stark reduziert. Jetzt Weihnachtsgeld clever einsetzen.',
+            ],
         ],
     ];
 
@@ -191,16 +202,29 @@ final class DiscountService
                 }
             }
         }
-        if ($row !== null && !\property_exists($row, 'cDesign')) {
-            try {
-                $this->db->executeQuery(
-                    'ALTER TABLE ' . self::T_SETTINGS . ' ADD COLUMN cDesign VARCHAR(20) NOT NULL DEFAULT "blackfriday"'
-                );
-            } catch (\Throwable $e) {
+        foreach ([
+            'cDesign'     => 'VARCHAR(20) NOT NULL DEFAULT "blackfriday"',
+            'cNextDesign' => 'VARCHAR(20) NOT NULL DEFAULT ""',
+            'dNextAt'     => 'DATETIME NULL DEFAULT NULL',
+            'dNextEnd'    => 'DATETIME NULL DEFAULT NULL',
+            'cNextSub'    => 'VARCHAR(512) NOT NULL DEFAULT ""',
+        ] as $col => $def) {
+            if ($row !== null && !\property_exists($row, $col)) {
+                try {
+                    $this->db->executeQuery('ALTER TABLE ' . self::T_SETTINGS . ' ADD COLUMN ' . $col . ' ' . $def);
+                } catch (\Throwable $e) {
+                }
             }
+        }
+        if ($row !== null && $this->switchIfDue($row)) {
+            $row = $this->db->getSingleObject('SELECT * FROM ' . self::T_SETTINGS . ' ORDER BY kID ASC LIMIT 1');
         }
 
         return [
+            'nextDesign'     => (string)($row->cNextDesign ?? ''),
+            'nextAt'         => (string)($row->dNextAt ?? ''),
+            'nextEnd'        => (string)($row->dNextEnd ?? ''),
+            'nextSub'        => (string)($row->cNextSub ?? ''),
             'design'         => (string)($row->cDesign ?? 'blackfriday'),
             'active'         => (int)($row->nActive ?? 0),
             'start'          => (string)($row->dStart ?? ''),
@@ -586,6 +610,57 @@ final class DiscountService
         );
 
         return \md5((string)\json_encode($rows));
+    }
+
+    /**
+     * Geplanter Themenwechsel (z. B. Advent -> Weihnachts-Sale am 25.12.), ausgelöst beim ersten Seitenaufruf danach.
+     */
+    private function switchIfDue(object $row): bool
+    {
+        $next = (string)($row->cNextDesign ?? '');
+        $at   = (string)($row->dNextAt ?? '');
+        if ($next === '' || $at === '' || !isset(self::DESIGNS[$next]) || \strtotime($at) > \time()) {
+            return false;
+        }
+        $title = (string)($row->cHomeTitle ?? '');
+        if ($title === '' || \in_array($title, \array_column(self::DESIGNS, 'home'), true)) {
+            $title = self::DESIGNS[$next]['home'];
+        }
+        $done = (int)$this->db->executeQueryPrepared(
+            'UPDATE ' . self::T_SETTINGS . ' SET cDesign = :d, cHomeTitle = :t,
+                dEnd = COALESCE(dNextEnd, dEnd), cHomeSub = IF(cNextSub <> "", cNextSub, cHomeSub),
+                cNextDesign = "", dNextAt = NULL, dNextEnd = NULL, cNextSub = "", dUpdated = NOW()
+              WHERE cNextDesign = :d2 AND dNextAt IS NOT NULL',
+            ['d' => $next, 'd2' => $next, 't' => $title],
+            ReturnType::AFFECTED_ROWS
+        );
+        if ($done < 1) {
+            return false;
+        }
+        $this->syncLandingMeta($next);
+        $this->setMeta('tick', '0');
+
+        return true;
+    }
+
+    /**
+     * Titel/Meta der Landingpage an das Thema anpassen (URL bleibt).
+     */
+    public function syncLandingMeta(string $design): void
+    {
+        $page = self::DESIGNS[$design]['page'] ?? null;
+        $kLink = $page !== null ? (int)$this->getMeta($page['meta']) : 0;
+        if ($kLink <= 0) {
+            return;
+        }
+        try {
+            $this->db->executeQueryPrepared(
+                'UPDATE tlinksprache SET cName = :n, cTitle = :t, cMetaTitle = :mt, cMetaDescription = :md WHERE kLink = :k',
+                ['n' => $page['name'], 't' => $page['title'], 'mt' => $page['mtitle'], 'md' => $page['mdesc'], 'k' => $kLink]
+            );
+            Shop::Container()->getCache()->flushTags([\CACHING_GROUP_CORE]);
+        } catch (\Throwable $e) {
+        }
     }
 
     public function getMeta(string $key): string

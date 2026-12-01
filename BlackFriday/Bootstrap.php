@@ -178,6 +178,7 @@ class Bootstrap extends Bootstrapper
         $this->injectCouponNote($doc);
         $this->injectCartBadges($doc);
         $this->injectKonfiguratorButton($smarty, $doc);
+        $this->syncBannerTitle($doc);
 
         $body->addClass($classes);
     }
@@ -251,7 +252,8 @@ class Bootstrap extends Bootstrapper
         }
     }
 
-    private function injectHome($doc, string $html, string $selector): void
+    /**
+     * Steht im Konfigurator-Banner ein Aktionsname (z. B. $doc, string $html, string $selector): void
     {
         foreach ([$selector, '#womosi-fk-konfigurator-anchor', '.index-filter-konfigurator'] as $sel) {
             if ($sel === '') {
