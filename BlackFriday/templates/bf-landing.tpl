@@ -1,9 +1,9 @@
 <div id="bf-landing" class="bf-landing">
-    <section class="bf-landing__hero" aria-label="Black Friday">
+    <section class="bf-landing__hero" aria-label="{$bf.tag|escape:'html'}">
         <div class="bf-landing__hero-bg" aria-hidden="true"></div>
         <div class="bf-landing__hero-inner">
             <p class="bf-landing__kicker"><span>Nur für kurze Zeit</span></p>
-            <h1 class="bf-landing__title">BLACK <span>FRIDAY</span></h1>
+            <h1 class="bf-landing__title">{$bf.titleA|escape:'html'} <span>{$bf.titleB|escape:'html'}</span></h1>
             {if $bf.max !== '0'}
                 <p class="bf-landing__max">bis zu <strong>-{$bf.max}%</strong> auf ausgewählte Sitzbezüge</p>
             {/if}
@@ -25,14 +25,14 @@
 
     <section id="bf-l-finder" class="bf-landing__section bf-landing__finder">
         <h2 class="bf-landing__h2"><span>Passend für Ihr Fahrzeug</span></h2>
-        <p class="bf-landing__finder-sub">Fahrzeug wählen und direkt die passenden Black-Friday-Sitzbezüge sehen.</p>
+        <p class="bf-landing__finder-sub">Fahrzeug wählen und direkt die passenden {$bf.name|escape:'html'}-Sitzbezüge sehen.</p>
         <div class="bf-landing__finder-box"><div id="bf-micro-slot"></div></div>
     </section>
 
     {if $bfCategories}
         <section id="bf-l-cats" class="bf-landing__section bf-landing__section--cats">
             <div class="bf-landing__head">
-                <h2 class="bf-landing__h2"><span>Alle Black-Friday-Kategorien</span></h2>
+                <h2 class="bf-landing__h2"><span>Alle {$bf.name|escape:'html'}-Kategorien</span></h2>
                 {if $bfCategories|count > 1}
                     <div class="bf-landing__chips" role="group" aria-label="Kategorien filtern">
                         <button type="button" class="bf-chip is-active" data-bf-group-tab="">Alle</button>
@@ -69,7 +69,7 @@
     <section class="bf-landing__konfig">
         <div>
             <h2>Nicht sicher, welcher Bezug passt?</h2>
-            <p>Mit unserem Konfigurator finden Sie in wenigen Klicks die passenden Sitzbezüge für Ihr Fahrzeug &ndash; inklusive Black-Friday-Preis.</p>
+            <p>Mit unserem Konfigurator finden Sie in wenigen Klicks die passenden Sitzbezüge für Ihr Fahrzeug &ndash; inklusive {$bf.name|escape:'html'}-Preis.</p>
         </div>
         <a class="bf-landing__btn" href="{$bfShopUrl}/#womosi-fk-konfigurator-anchor">Zum Konfigurator &rarr;</a>
     </section>

@@ -139,7 +139,7 @@ class Bootstrap extends Bootstrapper
         $svc = $this->service();
         $this->assignBase($smarty);
 
-        $classes = 'bf-active' . ((int)$s['theme'] === 1 ? ' bf-theme' : '');
+        $classes = 'bf-active bf-design-' . $this->design()['key'] . ((int)$s['theme'] === 1 ? ' bf-theme' : '');
 
         $series = $svc->getMeta('series_json');
         if ($series === '') {
@@ -148,7 +148,7 @@ class Bootstrap extends Bootstrapper
         }
         $head = $doc->find('head')->eq(0);
         if ($head->length > 0) {
-            $head->append('<script>window.BF_SERIES=' . \str_replace('</', '<\/', $series) . ';</script>');
+            $head->append('<script>window.BF_SERIES=' . \str_replace('</', '<\/', $series) . ';window.BF_TAG=' . \json_encode($this->tag()) . ';</script>');
         }
 
         if ((int)$s['headerBar'] === 1) {
@@ -206,7 +206,13 @@ class Bootstrap extends Bootstrapper
             $btnUrl = $shopUrl . '/#bf-deals';
         }
 
+        $d = $this->design();
         $smarty->assign('bf', [
+            'design'      => $d['key'],
+            'tag'         => $d['tag'],
+            'name'        => $d['name'],
+            'titleA'      => $d['title'][0],
+            'titleB'      => $d['title'][1],
             'max'         => self::fmtPct($max),
             'endIso'      => $endTs > 0 && (int)($s['countdown'] ?? 1) === 1 ? \date('c', $endTs) : '',
             'topText'     => \str_replace('{max}', self::fmtPct($max), (string)$s['topText']),
@@ -237,7 +243,7 @@ class Bootstrap extends Bootstrapper
             $banner->append(
                 '<div class="bf-konfig-cta"><a class="bf-konfig-btn" href="'
                 . \htmlspecialchars((string)($bf['topbarUrl'] ?? $bf['buttonUrl']), \ENT_QUOTES, 'UTF-8') . '">'
-                . '<span class="bf-konfig-btn__tag">BLACK FRIDAY</span> '
+                . '<span class="bf-konfig-btn__tag">' . $this->tag() . '</span> '
                 . \htmlspecialchars($label, \ENT_QUOTES, 'UTF-8') . ' &rarr;</a></div>'
             );
         } catch (\Throwable $e) {
@@ -317,7 +323,7 @@ class Bootstrap extends Bootstrapper
         $gallery = $doc->find('#gallery_wrapper')->eq(0);
         if ($gallery->length > 0) {
             $gallery->prepend(
-                '<div class="bf-ribbon" aria-hidden="true"><span>BLACK FRIDAY</span><strong>-'
+                '<div class="bf-ribbon" aria-hidden="true"><span>' . $this->tag() . '</span><strong>-'
                 . \htmlspecialchars(self::fmtPct($real), \ENT_QUOTES, 'UTF-8') . '%</strong></div>'
             );
         }
@@ -627,7 +633,7 @@ class Bootstrap extends Bootstrapper
             $cart->cChecksumme = Cart::getChecksum($cart);
         }
         Shop::Container()->getAlertService()->addInfo(
-            'Black-Friday-Artikel sind bereits reduziert und vom Aktionscoupon ausgenommen. '
+            $this->design()['items'] . ' sind bereits reduziert und vom Aktionscoupon ausgenommen. '
             . 'Der Coupon wurde nur auf die übrigen Artikel in Ihrem Warenkorb angerechnet.',
             'bfCouponPartial',
             ['saveInSession' => true, 'dismissable' => true]
@@ -644,7 +650,7 @@ class Bootstrap extends Bootstrapper
         $list  = \implode(', ', \array_map(static fn(string $n): string => '„' . $n . '“', $names));
         Shop::Container()->getAlertService()->addWarning(
             'Für ' . ($list !== '' ? $list : 'Artikel in Ihrem Warenkorb')
-            . ' erhalten Sie im Rahmen unserer Black-Friday-Aktion bereits einen höheren Rabatt (bis zu -'
+            . ' erhalten Sie im Rahmen unserer ' . $this->design()['action'] . ' bereits einen höheren Rabatt (bis zu -'
             . self::fmtPct($max) . ' %). Ein Aktionscoupon kann daher nicht zusätzlich eingelöst werden.',
             'bfCouponBlocked',
             ['saveInSession' => true, 'dismissable' => true]
@@ -715,9 +721,9 @@ class Bootstrap extends Bootstrapper
             return;
         }
         $text = $scan['free'] === []
-            ? 'Ihr Warenkorb enthält nur bereits reduzierte Black-Friday-Artikel. Aktionscoupons können daher nicht zusätzlich eingelöst werden.'
-            : 'Black-Friday-Artikel sind bereits reduziert und vom Aktionscoupon ausgenommen. Der Coupon gilt nur für die übrigen Artikel.';
-        $note = '<div class="bf-coupon-note"><span class="bf-coupon-note__tag">BLACK FRIDAY</span>'
+            ? 'Ihr Warenkorb enthält nur bereits reduzierte ' . $this->design()['items'] . '. Aktionscoupons können daher nicht zusätzlich eingelöst werden.'
+            : $this->design()['items'] . ' sind bereits reduziert und vom Aktionscoupon ausgenommen. Der Coupon gilt nur für die übrigen Artikel.';
+        $note = '<div class="bf-coupon-note"><span class="bf-coupon-note__tag">' . $this->tag() . '</span>'
             . \htmlspecialchars($text, \ENT_QUOTES, 'UTF-8') . '</div>';
         foreach ($inputs as $input) {
             $form = pq($input)->parents('form')->eq(0);
@@ -789,7 +795,7 @@ class Bootstrap extends Bootstrapper
                 }
                 $row->addClass('bf-mini-item');
                 $name = $row->find('td .col')->eq(2);
-                $html = '<span class="bf-mini-badge"><b>BLACK FRIDAY</b> -' . $info['pct'] . '%</span>';
+                $html = '<span class="bf-mini-badge"><b>' . $this->tag() . '</b> -' . $info['pct'] . '%</span>';
                 if ($name->length > 0) {
                     $name->append($html);
                 } else {
@@ -802,7 +808,7 @@ class Bootstrap extends Bootstrapper
                 $box = $doc->find('.basket-summary .card-body')->eq(0);
                 if ($box->length > 0 && $box->find('.bf-cart-savings')->length < 1) {
                     $box->prepend(
-                        '<div class="bf-cart-savings"><span class="bf-cart-savings__tag">BLACK FRIDAY</span>'
+                        '<div class="bf-cart-savings"><span class="bf-cart-savings__tag">' . $this->tag() . '</span>'
                         . '<span class="bf-cart-savings__label">Ihre Ersparnis</span>'
                         . '<strong class="bf-cart-savings__value">' . $loc . '</strong></div>'
                     );
@@ -810,7 +816,7 @@ class Bootstrap extends Bootstrapper
                 $mini = $doc->find('.cart-dropdown .dropdown-body ul')->eq(0);
                 if ($mini->length > 0 && $mini->find('.bf-mini-savings')->length < 1) {
                     $mini->prepend(
-                        '<li class="bf-mini-savings">Black-Friday-Ersparnis'
+                        '<li class="bf-mini-savings">' . $this->design()['name'] . '-Ersparnis'
                         . '<span class="cart-dropdown-total-item-price">' . $loc . '</span></li>'
                     );
                 }
@@ -865,7 +871,7 @@ class Bootstrap extends Bootstrapper
         if ($row->hasClass('bf-cart-item')) {
             return;
         }
-        $badge = '<div class="bf-cart-badge"><span class="bf-cart-badge__tag">BLACK FRIDAY</span>'
+        $badge = '<div class="bf-cart-badge"><span class="bf-cart-badge__tag">' . $this->tag() . '</span>'
             . '<span class="bf-cart-badge__pct">-' . $info['pct'] . '%</span>';
         if ($info['old'] > $info['unit']) {
             $badge .= '<span class="bf-cart-badge__old">statt <del>'
@@ -899,6 +905,19 @@ class Bootstrap extends Bootstrapper
     private function getSettings(): array
     {
         return $this->settings ??= $this->service()->getSettings();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function design(): array
+    {
+        return DiscountService::design($this->getSettings());
+    }
+
+    private function tag(): string
+    {
+        return (string)$this->design()['tag'];
     }
 
     private function isRunning(): bool

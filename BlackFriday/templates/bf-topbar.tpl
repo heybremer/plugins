@@ -1,6 +1,6 @@
-<div id="bf-topbar" class="bf-topbar" role="region" aria-label="Black Friday">
+<div id="bf-topbar" class="bf-topbar" role="region" aria-label="{$bf.tag|escape:'html'}">
     <div class="bf-topbar__inner">
-        <span class="bf-topbar__tag">BLACK FRIDAY</span>
+        <span class="bf-topbar__tag">{$bf.tag|escape:'html'}</span>
         <span class="bf-topbar__text">{$bf.topText|escape:'html'}</span>
         {if $bf.endIso !== ''}
             <span class="bf-countdown bf-countdown--mini" data-bf-end="{$bf.endIso|escape:'html'}" aria-label="Aktion endet in">

@@ -110,10 +110,14 @@
             var text = '-' + fmt(pct) + '%';
             if (badge.getAttribute('data-pct') !== text) {
                 badge.setAttribute('data-pct', text);
-                badge.innerHTML = '<small>BLACK FRIDAY</small>' + text;
+                badge.innerHTML = '<small>' + tag() + '</small>' + text;
             }
             host.classList.add('bf-serie-deal');
         });
+    }
+
+    function tag() {
+        return String(window.BF_TAG || 'BLACK FRIDAY').replace(/[<>&"]/g, '');
     }
 
     function decorateBanner() {
@@ -124,7 +128,7 @@
         var max = window.BF_SERIES && window.BF_SERIES.max ? window.BF_SERIES.max : 0;
         var kicker = document.createElement('div');
         kicker.className = 'bf-fk-kicker';
-        kicker.innerHTML = '<span class="bf-fk-kicker__tag">BLACK FRIDAY</span>'
+        kicker.innerHTML = '<span class="bf-fk-kicker__tag">' + tag() + '</span>'
             + (max > 0 ? '<span class="bf-fk-kicker__pct">bis zu -' + fmt(max) + '%</span>' : '');
         banner.insertBefore(kicker, banner.firstChild);
     }

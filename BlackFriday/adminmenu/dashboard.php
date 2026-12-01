@@ -52,11 +52,17 @@ if ($action !== '' && Form::validateToken()) {
                 $err[] = 'Das Ende muss nach dem Start liegen.';
             } else {
                 $svc->getSettings();
+                $design = (string)($_POST['cDesign'] ?? '');
+                $design = isset(DiscountService::DESIGNS[$design]) ? $design : 'blackfriday';
+                $title  = \mb_substr(\trim((string)($_POST['cHomeTitle'] ?? '')), 0, 190);
+                if ($title === '' || \in_array($title, \array_column(DiscountService::DESIGNS, 'home'), true)) {
+                    $title = DiscountService::DESIGNS[$design]['home'];
+                }
                 $db->executeQueryPrepared(
                     'UPDATE ' . DiscountService::T_SETTINGS . ' SET
                         nActive = :a, dStart = :s, dEnd = :e,
                         nHeaderBar = :hb, nHomeBlock = :hm, nProductBlock = :pb, nTheme = :th,
-                        nCouponOnDeals = :cd, nCountdown = :cdn,
+                        nCouponOnDeals = :cd, nCountdown = :cdn, cDesign = :dg,
                         cTopText = :tt, cHomeTitle = :ht, cHomeSub = :hs,
                         cButtonLabel = :bl, cButtonUrl = :bu, cInjectSelector = :is, dUpdated = NOW()',
                     [
@@ -70,7 +76,8 @@ if ($action !== '' && Form::validateToken()) {
                         'cd' => !empty($_POST['nCouponOnDeals']) ? 1 : 0,
                         'cdn' => !empty($_POST['nCountdown']) ? 1 : 0,
                         'tt' => \mb_substr(\trim((string)($_POST['cTopText'] ?? '')), 0, 255),
-                        'ht' => \mb_substr(\trim((string)($_POST['cHomeTitle'] ?? '')), 0, 190),
+                        'dg' => $design,
+                        'ht' => $title,
                         'hs' => \mb_substr(\trim((string)($_POST['cHomeSub'] ?? '')), 0, 512),
                         'bl' => \mb_substr(\trim((string)($_POST['cButtonLabel'] ?? '')), 0, 120),
                         'bu' => \mb_substr(\trim((string)($_POST['cButtonUrl'] ?? '')), 0, 512),
@@ -181,6 +188,14 @@ $lastApply = $svc->getMeta('last_apply');
     .bf-adm .bf-catrow{display:flex;align-items:center;gap:6px;margin:0;padding:3px 8px;cursor:pointer;font-weight:400}
     .bf-adm .bf-catrow:hover{background:#f5f5f5}
     .bf-adm .bf-catrow input{margin:0}
+    .bf-adm .bf-themes{display:flex;flex-wrap:wrap;gap:12px}
+    .bf-adm .bf-themecard{flex:1 1 260px;margin:0;border:2px solid #dee2e6;border-radius:10px;overflow:hidden;cursor:pointer;font-weight:400}
+    .bf-adm .bf-themecard input{position:absolute;opacity:0}
+    .bf-adm .bf-themecard.is-on{border-color:#0d6efd;box-shadow:0 0 0 3px rgba(13,110,253,.2)}
+    .bf-adm .bf-themeprev{display:flex;align-items:center;justify-content:center;gap:8px;height:74px;font-weight:900;letter-spacing:.06em}
+    .bf-adm .bf-themeprev b{padding:3px 10px;transform:skewX(-10deg)}
+    .bf-adm .bf-themeprev i{font-style:normal;padding:3px 8px;border-radius:4px;color:#fff}
+    .bf-adm .bf-themename{display:block;padding:8px 12px}
     .bf-adm .bf-catpath{margin-left:auto;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
 </style>
 <div class="bf-adm">
@@ -189,7 +204,7 @@ $lastApply = $svc->getMeta('last_apply');
 
     <div class="card mb-3">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h3 class="mb-0">Black Friday</h3>
+            <h3 class="mb-0">Black Friday <small class="text-muted">· Thema: <?= bf_h((string)DiscountService::design($s)['label']) ?></small></h3>
             <span class="bf-status <?= $running ? 'bf-on' : 'bf-off' ?>"><?= $running ? 'LÄUFT' : 'INAKTIV' ?></span>
         </div>
         <div class="card-body">
@@ -368,6 +383,35 @@ $lastApply = $svc->getMeta('last_apply');
                 <div class="custom-control custom-checkbox mb-3">
                     <input type="checkbox" class="custom-control-input" id="bfActive" name="nActive" value="1"<?= $s['active'] === 1 ? ' checked' : '' ?>>
                     <label class="custom-control-label" for="bfActive"><strong>Black Friday aktiv</strong> (Rabatte + Design)</label>
+                </div>
+                <div class="form-group">
+                    <label><strong>Thema</strong></label>
+                    <div class="bf-themes">
+                        <?php
+                        $themePrev = [
+                            'blackfriday' => ['bg' => '#0a0a0a', 'gold' => '#ffd400', 'ink' => '#0a0a0a', 'red' => '#e10600'],
+                            'advent'      => ['bg' => 'linear-gradient(160deg,#0b2e1b,#164a2f)', 'gold' => 'linear-gradient(135deg,#f0d27a,#c9a032)', 'ink' => '#0f3b24', 'red' => '#c4161c'],
+                        ];
+                        $curDesign = DiscountService::design($s)['key'];
+                        foreach (DiscountService::DESIGNS as $dk => $dv) { $tp = $themePrev[$dk]; ?>
+                            <label class="bf-themecard<?= $dk === $curDesign ? ' is-on' : '' ?>">
+                                <input type="radio" name="cDesign" value="<?= bf_h($dk) ?>"<?= $dk === $curDesign ? ' checked' : '' ?>>
+                                <span class="bf-themeprev" style="background:<?= $tp['bg'] ?>">
+                                    <b style="background:<?= $tp['gold'] ?>;color:<?= $tp['ink'] ?>"><?= bf_h($dv['tag']) ?></b>
+                                    <i style="background:<?= $tp['red'] ?>">-20%</i>
+                                </span>
+                                <span class="bf-themename"><?= bf_h($dv['label']) ?></span>
+                            </label>
+                        <?php } ?>
+                    </div>
+                    <small class="form-text text-muted">Ändert Farben und Texte (Header, Startseite, Landingpage, Produkt, Warenkorb). Steht der Startseiten-Titel auf dem Standard, wird er automatisch angepasst.</small>
+                    <script>
+                    document.querySelectorAll('.bf-themecard input').forEach(function (r) {
+                        r.addEventListener('change', function () {
+                            document.querySelectorAll('.bf-themecard').forEach(function (c) { c.classList.toggle('is-on', c.contains(r) && r.checked); });
+                        });
+                    });
+                    </script>
                 </div>
                 <div class="form-row">
                     <div class="col-md-6 form-group">

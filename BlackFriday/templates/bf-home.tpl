@@ -1,4 +1,4 @@
-<section id="bf-home" class="bf-home" aria-label="Black Friday Angebote">
+<section id="bf-home" class="bf-home" aria-label="{$bf.tag|escape:'html'}">
     <div class="bf-home__bg" aria-hidden="true"></div>
     <div class="bf-home__inner">
         <div class="bf-home__hero">
@@ -16,7 +16,7 @@
                     <div><b data-u="s">00</b><small>Sek</small></div>
                 </div>
             {/if}
-            <a class="bf-home__cta" href="#bf-deals">Zu den Black-Friday-Deals &darr;</a>
+            <a class="bf-home__cta" href="#bf-deals">Zu den {$bf.name|escape:'html'}-Deals &darr;</a>
         </div>
         <div id="bf-deals" class="bf-home__anchor"></div>
         {foreach $bfCategories as $g}

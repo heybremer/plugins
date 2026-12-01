@@ -110,6 +110,39 @@ final class DiscountService
         self::$schemaEnsured = true;
     }
 
+    public const DESIGNS = [
+        'blackfriday' => [
+            'label'  => 'Black Friday (Schwarz / Gelb)',
+            'tag'    => 'BLACK FRIDAY',
+            'name'   => 'Black-Friday',
+            'items'  => 'Black-Friday-Artikel',
+            'action' => 'Black-Friday-Aktion',
+            'title'  => ['BLACK', 'FRIDAY'],
+            'home'   => 'BLACK FRIDAY',
+        ],
+        'advent' => [
+            'label'  => 'Adventsangebote (Dunkelgrün / Rot / Gold)',
+            'tag'    => 'ADVENTSANGEBOTE',
+            'name'   => 'Advents',
+            'items'  => 'Adventsangebote',
+            'action' => 'Adventsaktion',
+            'title'  => ['ADVENTS', 'ANGEBOTE'],
+            'home'   => 'ADVENTSANGEBOTE',
+        ],
+    ];
+
+    /**
+     * @param array<string, mixed> $s
+     * @return array<string, mixed>
+     */
+    public static function design(array $s): array
+    {
+        $key = (string)($s['design'] ?? '');
+        $key = isset(self::DESIGNS[$key]) ? $key : 'blackfriday';
+
+        return ['key' => $key] + self::DESIGNS[$key];
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -127,8 +160,17 @@ final class DiscountService
                 }
             }
         }
+        if ($row !== null && !\property_exists($row, 'cDesign')) {
+            try {
+                $this->db->executeQuery(
+                    'ALTER TABLE ' . self::T_SETTINGS . ' ADD COLUMN cDesign VARCHAR(20) NOT NULL DEFAULT "blackfriday"'
+                );
+            } catch (\Throwable $e) {
+            }
+        }
 
         return [
+            'design'         => (string)($row->cDesign ?? 'blackfriday'),
             'active'         => (int)($row->nActive ?? 0),
             'start'          => (string)($row->dStart ?? ''),
             'end'            => (string)($row->dEnd ?? ''),
