@@ -56,6 +56,7 @@ class Bootstrap extends Bootstrapper
             return;
         }
         $this->maybeScheduleTick();
+        $this->redirectForeignLanding();
 
         $dispatcher->hookInto(\HOOK_GLOBALINCLUDE_INC, function (): void {
             try {
@@ -417,6 +418,34 @@ class Bootstrap extends Bootstrapper
         $doc->find('#content-wrapper')->removeClass('has-left-sidebar');
 
         return true;
+    }
+
+    /**
+     * Landingpage eines anderen Themas (z. B. /blackfriday im Advent) auf die aktuelle umleiten.
+     * 302, damit /blackfriday im nächsten Jahr wieder selbst ranken kann.
+     */
+    private function redirectForeignLanding(): void
+    {
+        if (\headers_sent() || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || !$this->isRunning()) {
+            return;
+        }
+        $base = \rtrim((string)(\parse_url((string)Shop::getURL(), \PHP_URL_PATH) ?? ''), '/');
+        $path = (string)(\parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), \PHP_URL_PATH) ?? '');
+        if ($base !== '' && \str_starts_with($path, $base)) {
+            $path = \substr($path, \strlen($base));
+        }
+        $path    = \strtolower(\trim($path, '/'));
+        $current = (string)$this->design()['slug'];
+        if ($path === '' || $path === $current) {
+            return;
+        }
+        foreach (DiscountService::DESIGNS as $d) {
+            if ($d['slug'] === $path) {
+                $query = (string)(\parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), \PHP_URL_QUERY) ?? '');
+                \header('Location: ' . \rtrim((string)Shop::getURL(), '/') . '/' . $current . ($query !== '' ? '?' . $query : ''), true, 302);
+                exit;
+            }
+        }
     }
 
     /**
