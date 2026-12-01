@@ -253,7 +253,26 @@ class Bootstrap extends Bootstrapper
     }
 
     /**
-     * Steht im Konfigurator-Banner ein Aktionsname (z. B. $doc, string $html, string $selector): void
+     * Steht im Konfigurator-Banner ein Aktionsname (z. B. "🎄 ADVENTSANGEBOTE"), wird er durch das aktuelle Thema ersetzt.
+     */
+    private function syncBannerTitle($doc): void
+    {
+        $node = $doc->find('.womosi-konfigurator .konfig-banner-title')->eq(0);
+        if ($node->length < 1) {
+            return;
+        }
+        $norm = static fn(string $s): string => (string)\preg_replace('~[^A-Z]~', '', \mb_strtoupper($s));
+        $text = $norm((string)$node->text());
+        foreach (DiscountService::DESIGNS as $d) {
+            if ($text === $norm((string)$d['tag'])) {
+                $cur = $this->design();
+                $node->html(\htmlspecialchars(\trim($cur['icon'] . ' ' . $cur['tag']), \ENT_QUOTES, 'UTF-8'));
+                return;
+            }
+        }
+    }
+
+    private function injectHome($doc, string $html, string $selector): void
     {
         foreach ([$selector, '#womosi-fk-konfigurator-anchor', '.index-filter-konfigurator'] as $sel) {
             if ($sel === '') {
