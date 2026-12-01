@@ -1,6 +1,6 @@
 <div id="bf-product-deal" class="bf-deal">
     <div class="bf-deal__head">
-        <span class="bf-deal__tag">{if $bf.design === 'advent'}ADVENTSANGEBOT{else}BLACK FRIDAY DEAL{/if}</span>
+        <span class="bf-deal__tag">{$bf.deal|escape:'html'}</span>
         <span class="bf-deal__pct">-{$bfDeal.pct}%</span>
     </div>
     <div class="bf-deal__prices">

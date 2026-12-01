@@ -212,6 +212,7 @@ class Bootstrap extends Bootstrapper
             'titleA'      => $d['title'][0],
             'titleB'      => $d['title'][1],
             'slug'        => $d['slug'],
+            'deal'        => $d['deal'],
             'max'         => self::fmtPct($max),
             'endIso'      => $endTs > 0 && (int)($s['countdown'] ?? 1) === 1 ? \date('c', $endTs) : '',
             'topText'     => \str_replace('{max}', self::fmtPct($max), (string)$s['topText']),
@@ -458,6 +459,9 @@ class Bootstrap extends Bootstrapper
             return;
         }
         foreach (DiscountService::DESIGNS as $design) {
+            if (!isset($design['page'])) {
+                continue;
+            }
             $this->ensurePage($pluginID, (string)$design['slug'], $design['page']);
         }
     }
@@ -957,7 +961,15 @@ class Bootstrap extends Bootstrapper
      */
     private function design(): array
     {
-        return DiscountService::design($this->getSettings());
+        $s = $this->getSettings();
+        if ($this->isPreview()) {
+            $theme = (string)($_GET['bftheme'] ?? $_COOKIE['bf_theme'] ?? '');
+            if (isset(DiscountService::DESIGNS[$theme])) {
+                $s['design'] = $theme;
+            }
+        }
+
+        return DiscountService::design($s);
     }
 
     private function tag(): string
@@ -986,6 +998,14 @@ class Bootstrap extends Bootstrapper
             if (!\headers_sent()) {
                 \setcookie('bf_preview', $on ? $key : '', [
                     'expires'  => $on ? \time() + 7200 : \time() - 3600,
+                    'path'     => '/',
+                    'secure'   => true,
+                    'httponly' => true,
+                    'samesite' => 'Lax',
+                ]);
+                $theme = (string)($_GET['bftheme'] ?? '');
+                \setcookie('bf_theme', $on && isset(DiscountService::DESIGNS[$theme]) ? $theme : '', [
+                    'expires'  => $on && isset(DiscountService::DESIGNS[$theme]) ? \time() + 7200 : \time() - 3600,
                     'path'     => '/',
                     'secure'   => true,
                     'httponly' => true,

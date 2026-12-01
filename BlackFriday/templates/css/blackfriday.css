@@ -938,3 +938,96 @@ body.bf-design-advent .bf-landing__finder-box .fk-selection-micro-inner { backgr
 body.bf-design-advent .bf-landing__finder-box .fk-micro-field .custom-select,
 body.bf-design-advent .bf-landing__finder-box .fk-micro-serie-nav { background-color: #1b5236; }
 body.bf-design-advent .bf-landing__finder-box .fk-micro-serie-tile { background: #1b5236 !important; }
+
+/* ===== Thema: Weihnachts-Sale (Rot / Weiß) ===== */
+body.bf-design-sale {
+    --bf-black: #c8102e;
+    --bf-ink: #a50d24;
+    --bf-yellow: #fff;
+    --bf-red: #c8102e;
+    --bf-white: #fff;
+}
+body.bf-design-sale .bf-home__bg,
+body.bf-design-sale .bf-landing__hero-bg {
+    background:
+        radial-gradient(rgba(255, 255, 255, .55) 1.2px, transparent 1.8px) 0 0 / 30px 30px,
+        radial-gradient(rgba(255, 255, 255, .3) 1px, transparent 1.6px) 15px 15px / 30px 30px,
+        repeating-linear-gradient(-45deg, transparent 0 26px, rgba(255, 255, 255, .05) 26px 52px),
+        radial-gradient(circle at 50% 0, #e8243f, transparent 60%),
+        linear-gradient(160deg, #a50d24, #c8102e 55%, #8f0a1f);
+}
+body.bf-design-sale .bf-landing__hero-bg { animation: bf-snow-sale 30s linear infinite; }
+@keyframes bf-snow-sale { from { background-position: 0 0, 15px 15px, 0 0, 0 0, 0 0; } to { background-position: 0 300px, 15px 315px, 0 0, 0 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) { body.bf-design-sale .bf-landing__hero-bg { animation: none; } }
+body.bf-design-sale .bf-topbar { border-bottom-color: #fff; box-shadow: inset 0 -6px 0 -3px #a50d24; }
+body.bf-design-sale .bf-topbar__tag::before,
+body.bf-design-sale .bf-deal__tag::before,
+body.bf-design-sale .bf-landing__kicker span::before { content: "\2744\00a0"; }
+body.bf-design-sale .bf-home__title span { background: linear-gradient(180deg, #fff 55%, #ffd6dc); -webkit-background-clip: text; background-clip: text; }
+body.bf-design-sale .bf-landing__title { text-shadow: 0 8px 30px rgba(90, 0, 12, .45); }
+body.bf-design-sale .bf-landing__title span { color: transparent; -webkit-text-stroke: 3px #fff; }
+/* Rabatt-Badges auf rotem Grund: weiß mit roter Schrift */
+body.bf-design-sale .bf-cat__badge,
+body.bf-design-sale .bf-deal__pct,
+body.bf-design-sale .bf-fk-kicker__pct,
+body.bf-design-sale .bf-landing__max strong,
+body.bf-design-sale .bf-cart-badge__pct {
+    background: #fff;
+    color: #c8102e;
+    box-shadow: 0 4px 14px rgba(90, 0, 12, .3);
+}
+body.bf-design-sale .bf-countdown--mini { border-color: rgba(255, 255, 255, .35); }
+body.bf-design-sale .bf-countdown--big > div { border-color: rgba(255, 255, 255, .25); border-bottom-color: #fff; background: rgba(120, 0, 16, .35); }
+body.bf-design-sale .bf-countdown--big small,
+body.bf-design-sale .bf-cat__sub,
+body.bf-design-sale .bf-deal__old,
+body.bf-design-sale .bf-cart-badge__old,
+body.bf-design-sale .bf-cart-badge__old del { color: rgba(255, 255, 255, .75); }
+body.bf-design-sale .bf-home__sub,
+body.bf-design-sale .bf-landing__sub,
+body.bf-design-sale .bf-deal__save,
+body.bf-design-sale .bf-deal__timer { color: rgba(255, 255, 255, .9); }
+body.bf-design-sale .bf-cat { border-color: rgba(255, 255, 255, .18); }
+body.bf-design-sale .bf-cat:hover { border-color: #fff; }
+body.bf-design-sale .bf-cat__img { background: #fff; }
+body.bf-design-sale .bf-cat__img--empty { color: #f3c4cb; }
+body.bf-design-sale .bf-home__group-title::after,
+body.bf-design-sale .bf-deal__timer { border-top-color: rgba(255, 255, 255, .25); }
+body.bf-design-sale .bf-home__group-title::after { background: rgba(255, 255, 255, .25); }
+body.bf-design-sale .bf-deal::after { background: repeating-linear-gradient(-45deg, #fff 0 10px, transparent 10px 20px); opacity: .14; }
+body.bf-design-sale .bf-ribbon { box-shadow: 0 6px 18px rgba(90, 0, 12, .35); }
+body.bf-design-sale .bf-home__cta:hover,
+body.bf-design-sale .bf-konfig-btn:hover { background: #ffe3e7; }
+body.bf-design-sale .bf-landing__btn:hover { background: #ffe3e7; border-color: #ffe3e7; color: #c8102e !important; }
+body.bf-design-sale .bf-landing__btn--ghost:hover { color: #c8102e !important; }
+body.bf-design-sale .bf-chip { border-color: rgba(255, 255, 255, .45); }
+body.bf-design-sale .bf-chip.is-active { color: #c8102e; }
+body.bf-design-sale .bf-landing__konfig { background: #fff; color: #7a0a18; border: 3px solid #c8102e; box-shadow: 0 10px 30px rgba(90, 0, 12, .2); }
+body.bf-design-sale .bf-landing__konfig h2 { color: #c8102e; }
+body.bf-design-sale .bf-landing__konfig .bf-landing__btn { background: #c8102e; border-color: #c8102e; color: #fff !important; }
+body.bf-design-sale .bf-landing__konfig .bf-landing__btn:hover { background: #a50d24; border-color: #a50d24; color: #fff !important; }
+body.bf-design-sale .bf-mini-item td { background: #fff0f2; }
+body.bf-design-sale .cart-items-body.bf-cart-item .text-muted-util,
+body.bf-design-sale .cart-items-body.bf-cart-item small,
+body.bf-design-sale .cart-items-body.bf-cart-item li { color: rgba(255, 255, 255, .85) !important; }
+body.bf-design-sale .bf-cart-item__ribbon { background: #fff; color: #c8102e; }
+body.bf-design-sale.bf-active .womosi-konfigurator::before {
+    background:
+        radial-gradient(rgba(255, 255, 255, .4) 1px, transparent 1.6px) 0 0 / 30px 30px,
+        repeating-linear-gradient(-45deg, transparent 0 22px, rgba(255, 255, 255, .05) 22px 44px),
+        linear-gradient(90deg, #a50d24, #c8102e);
+    border-bottom-color: #fff;
+}
+body.bf-design-sale .bf-landing__finder-box { border-color: #fff; }
+body.bf-design-sale .bf-landing__finder-box .fk-selection-micro {
+    --fk-micro-bg: #a50d24; --fk-micro-glass: #a50d24; --fk-micro-accent: #fff; --fk-micro-lime: #fff;
+}
+body.bf-design-sale .bf-landing__finder-box .fk-selection-micro-inner { background: #a50d24; }
+body.bf-design-sale .bf-landing__finder-box .fk-micro-tab[aria-selected="true"],
+body.bf-design-sale .bf-landing__finder-box .fk-selection-micro .is-selected > label[data-step]::before { color: #c8102e !important; }
+body.bf-design-sale .bf-landing__finder-box .fk-micro-field .custom-select,
+body.bf-design-sale .bf-landing__finder-box .fk-micro-serie-nav { background-color: #8f0a1f; }
+body.bf-design-sale .bf-landing__finder-box .fk-micro-field .custom-select option { background: #8f0a1f; }
+body.bf-design-sale .bf-landing__finder-box .fk-micro-serie-tile { background: #8f0a1f !important; }
+body.bf-design-sale .bf-landing__finder-box .fk-micro-serie-nav:hover { color: #c8102e; }
+body.bf-design-sale .bf-landing__finder-box .fk-micro-serie-tile.is-active { box-shadow: 0 0 0 4px rgba(255, 255, 255, .4); }

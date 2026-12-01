@@ -391,6 +391,7 @@ $lastApply = $svc->getMeta('last_apply');
                         $themePrev = [
                             'blackfriday' => ['bg' => '#0a0a0a', 'gold' => '#ffd400', 'ink' => '#0a0a0a', 'red' => '#e10600'],
                             'advent'      => ['bg' => 'linear-gradient(160deg,#0b2e1b,#164a2f)', 'gold' => 'linear-gradient(135deg,#f0d27a,#c9a032)', 'ink' => '#0f3b24', 'red' => '#c4161c'],
+                            'sale'        => ['bg' => 'linear-gradient(160deg,#a50d24,#d4142f)', 'gold' => '#fff', 'ink' => '#c8102e', 'red' => '#7a0a18'],
                         ];
                         $curDesign = DiscountService::design($s)['key'];
                         foreach (DiscountService::DESIGNS as $dk => $dv) { $tp = $themePrev[$dk]; ?>
@@ -400,7 +401,8 @@ $lastApply = $svc->getMeta('last_apply');
                                     <b style="background:<?= $tp['gold'] ?>;color:<?= $tp['ink'] ?>"><?= bf_h($dv['tag']) ?></b>
                                     <i style="background:<?= $tp['red'] ?>">-20%</i>
                                 </span>
-                                <span class="bf-themename"><?= bf_h($dv['label']) ?> <small class="text-muted">· Landingpage /<?= bf_h($dv['slug']) ?></small></span>
+                                <span class="bf-themename"><?= bf_h($dv['label']) ?> <small class="text-muted">· Landingpage /<?= bf_h($dv['slug']) ?></small>
+                                    <a class="d-block small" target="_blank" rel="noopener" href="<?= bf_h(\rtrim((string)Shop::getURL(), '/') . '/' . $dv['slug'] . '?bfpreview=' . DiscountService::previewKey() . '&bftheme=' . $dk) ?>">Vorschau dieses Themas &rarr;</a></span>
                             </label>
                         <?php } ?>
                     </div>

@@ -119,6 +119,7 @@ final class DiscountService
             'action' => 'Black-Friday-Aktion',
             'title'  => ['BLACK', 'FRIDAY'],
             'home'   => 'BLACK FRIDAY',
+            'deal'   => 'BLACK FRIDAY DEAL',
             'slug'   => 'blackfriday',
             'page'   => [
                 'meta'  => 'landing_link',
@@ -137,6 +138,7 @@ final class DiscountService
             'action' => 'Adventsaktion',
             'title'  => ['ADVENTS', 'ANGEBOTE'],
             'home'   => 'ADVENTSANGEBOTE',
+            'deal'   => 'ADVENTSANGEBOT',
             'slug'   => 'weihnachten',
             'page'   => [
                 'meta'  => 'landing_link_advent',
@@ -146,6 +148,17 @@ final class DiscountService
                 'mtitle' => 'Adventsangebote – Sitzbezüge zu Weihnachten reduziert | Bremer Sitzbezüge',
                 'mdesc' => 'Adventsangebote bei Bremer Sitzbezüge: Auto- und Wohnmobil-Sitzbezüge vor Weihnachten stark reduziert. Jetzt Geschenk- und Winter-Deals sichern.',
             ],
+        ],
+        'sale' => [
+            'label'  => 'Weihnachts-Sale (Rot / Weiß)',
+            'tag'    => 'WEIHNACHTS-SALE',
+            'name'   => 'Weihnachts-Sale',
+            'items'  => 'Weihnachts-Sale-Artikel',
+            'action' => 'Weihnachts-Sale-Aktion',
+            'title'  => ['WEIHNACHTS', 'SALE'],
+            'home'   => 'WEIHNACHTS-SALE',
+            'deal'   => 'WEIHNACHTS-DEAL',
+            'slug'   => 'weihnachten',
         ],
     ];
 
