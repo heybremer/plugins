@@ -291,6 +291,7 @@ class Bootstrap extends Bootstrapper
         $payload = [
             'sortMode' => (string)($settings['sortMode'] ?? 'newest'),
             'tabs' => $tabs,
+            'algo' => 'sales365-v4',
         ];
         $json = \json_encode($payload, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES);
         return \hash('sha256', \is_string($json) ? $json : \serialize($payload));
@@ -449,11 +450,15 @@ class Bootstrap extends Bootstrapper
                 ? "COALESCE(xk.nSales, 0) DESC, a.kArtikel DESC"
                 : "a.kArtikel DESC";
             if ($kw !== '') {
-                $sqlWhere .= " AND (a.cName LIKE :kw OR ts.cName LIKE :kw OR a.cArtNr LIKE :kw)";
-                $params['kw'] = '%' . $kw . '%';
+                $sqlWhere .= " AND (a.cName LIKE :kw1 OR ts.cName LIKE :kw2 OR a.cArtNr LIKE :kw3)";
+                $params['kw1'] = $params['kw2'] = $params['kw3'] = '%' . $kw . '%';
             }
 
-            $rows = $db->getObjects(
+            $rows = $sortMode === 'best_sold' ? $this->bestSoldRows(
+                \substr($sqlWhere, \strlen('a.nIstVater = 0')),
+                $params,
+                $limit
+            ) : $db->getObjects(
                 "SELECT
                     a.kArtikel,
                     COALESCE(NULLIF(a.cName, ''), ts.cName, '') AS cName,
@@ -528,7 +533,7 @@ class Bootstrap extends Bootstrapper
 
         $existsMarke = "EXISTS (
             SELECT 1
-              FROM tartikelmerkmal am_her
+              FROM {FROM} am_her
         INNER JOIN tmerkmalwert mw_her ON mw_her.kMerkmalWert = am_her.kMerkmalWert
         INNER JOIN tmerkmal m_her ON m_her.kMerkmal = mw_her.kMerkmal
         INNER JOIN tmerkmalsprache ms_her ON ms_her.kMerkmal = m_her.kMerkmal
@@ -536,25 +541,52 @@ class Bootstrap extends Bootstrapper
                                          AND (ms_her.cName = 'Fahrzeug-Marke' OR ms_her.cName = 'Fahrzeug Marke')
         INNER JOIN tmerkmalwertsprache tmws_her ON tmws_her.kMerkmalWert = mw_her.kMerkmalWert
                                                AND tmws_her.kSprache = :lid
-             WHERE am_her.kArtikel = a.kArtikel
+             WHERE {ART}
                AND TRIM(tmws_her.cWert) <> ''
                AND tmws_her.cWert NOT REGEXP '^[0-9]+$'
         )";
 
         $existsAufbauart = "EXISTS (
             SELECT 1
-              FROM tartikelmerkmal am_typ
+              FROM {FROM} am_typ
         INNER JOIN tmerkmalwert mw_typ ON mw_typ.kMerkmalWert = am_typ.kMerkmalWert
         INNER JOIN tmerkmal m_typ ON m_typ.kMerkmal = mw_typ.kMerkmal
         INNER JOIN tmerkmalsprache ms_typ ON ms_typ.kMerkmal = m_typ.kMerkmal
                                          AND ms_typ.kSprache = :lid
                                          AND (ms_typ.cName = 'Wohnmobil-Aufbauart' OR ms_typ.cName = 'Wohnmobil Aufbauart' OR (ms_typ.cName LIKE '%Aufbauart%'))
-             WHERE am_typ.kArtikel = a.kArtikel
+             WHERE {ART}
         )";
 
+        $existsWomoSitz = "EXISTS (
+            SELECT 1
+              FROM {FROM} am_ws
+        INNER JOIN tmerkmalsprache ms_ws ON ms_ws.kMerkmal = am_ws.kMerkmal
+                                        AND ms_ws.kSprache = :lid
+                                        AND ms_ws.cName IN ('kompatible Sitze', 'kompatible Serien', 'Chassis')
+             WHERE {ART}
+        )";
+
+        // Merkmal am Artikel selbst oder an einer Variante; zwei EXISTS statt OR/IN, damit die Indizes greifen.
+        $family = static function (string $sql): string {
+            $alias = \preg_match('/\{FROM\} (am_\w+)/', $sql, $m) ? $m[1] : 'am';
+            $own = \str_replace(['{FROM}', '{ART}'], ['tartikelmerkmal', $alias . '.kArtikel = a.kArtikel'], $sql);
+            $child = \str_replace(
+                ['{FROM} ' . $alias, '{ART}'],
+                [
+                    'tartikel c_' . $alias . ' INNER JOIN tartikelmerkmal ' . $alias . ' ON ' . $alias . '.kArtikel = c_' . $alias . '.kArtikel',
+                    'c_' . $alias . '.kVaterArtikel = a.kArtikel',
+                ],
+                $sql
+            );
+
+            return '(' . $own . ' OR ' . $child . ')';
+        };
+        $existsMarke = $family($existsMarke);
+        $existsAufbauart = $family($existsAufbauart);
+        $existsWomoSitz = $family($existsWomoSitz);
         $extraWhere = $segment === 'pkw'
             ? " AND {$existsMarke} AND NOT ({$existsAufbauart}) "
-            : " AND {$existsAufbauart} AND {$existsMarke} ";
+            : " AND (({$existsAufbauart} AND {$existsMarke}) OR {$existsWomoSitz} OR a.cName LIKE 'Wohnmobil%' OR a.cName LIKE '%Armlehn%') ";
 
         $tryLangs = [$langID];
         if ($langID !== 1) {
@@ -565,7 +597,8 @@ class Bootstrap extends Bootstrapper
             $db = Shop::Container()->getDB();
             $rows = null;
             foreach ($tryLangs as $lid) {
-                $try = $db->getObjects(
+                $where = \str_replace(':lid', (string)(int)$lid, $extraWhere);
+                $try = $sortMode === 'best_sold' ? $this->bestSoldRows($where, [], $limit) : $db->getObjects(
                     "SELECT
                         a.kArtikel,
                         COALESCE(NULLIF(a.cName, ''), ts.cName, '') AS cName,
@@ -592,10 +625,9 @@ class Bootstrap extends Bootstrapper
                         GROUP BY xk1.kArtikel
                      ) xk ON xk.kArtikel = a.kArtikel
                      WHERE a.nIstVater = 0
-                       {$extraWhere}
+                       {$where}
                      ORDER BY {$orderBy}
-                     LIMIT " . (int)$limit,
-                    ['lid' => $lid]
+                     LIMIT " . (int)$limit
                 );
                 if (\is_array($try) && $try !== []) {
                     $rows = $try;
@@ -631,8 +663,64 @@ class Bootstrap extends Bootstrapper
 
             return $out;
         } catch (\Throwable $e) {
+            \error_log('[Top10List] segment: ' . $e->getMessage());
             return [];
         }
+    }
+
+    /**
+     * Echte Verkäufe der letzten 12 Monate (Bestellpositionen ohne Storno); Varianten zählen für ihren Vaterartikel.
+     *
+     * @param array<string, mixed> $params
+     * @return array<int, object>
+     */
+    private function bestSoldRows(string $extraWhere, array $params, int $limit): array
+    {
+        $db = Shop::Container()->getDB();
+        $cg = (int)($db->getSingleObject("SELECT kKundengruppe FROM tkundengruppe WHERE cStandard = 'Y' LIMIT 1")->kKundengruppe ?? 1);
+        $params['cg'] = $cg;
+
+        return $db->getObjects(
+            "SELECT
+                a.kArtikel,
+                COALESCE(NULLIF(a.cName, ''), ts.cName, '') AS cName,
+                COALESCE(a.cSeo, '') AS cSeo,
+                a.cArtNr, a.cBarcode,
+                sales.nSales,
+                COALESCE(
+                    NULLIF(a.fStandardpreisNetto, 0),
+                    (SELECT MIN(c.fStandardpreisNetto) FROM tartikel c WHERE c.kVaterArtikel = a.kArtikel AND c.fStandardpreisNetto > 0),
+                    0
+                ) AS fNet,
+                COALESCE(a.fMwSt, 0) AS fMwSt,
+                COALESCE(pic.nNr, 1) AS nNr
+             FROM (
+                SELECT COALESCE(NULLIF(pa.kVaterArtikel, 0), pa.kArtikel) AS kDisp, SUM(wp.nAnzahl) AS nSales
+                  FROM twarenkorbpos wp
+                  JOIN tbestellung b ON b.kWarenkorb = wp.kWarenkorb
+                   AND b.cStatus <> '-1'
+                   AND b.dErstellt >= NOW() - INTERVAL 365 DAY
+                  JOIN tartikel pa ON pa.kArtikel = wp.kArtikel
+                 WHERE wp.nPosTyp = 1
+                 GROUP BY kDisp
+             ) sales
+             JOIN tartikel a ON a.kArtikel = sales.kDisp
+             LEFT JOIN (
+                SELECT s1.kArtikel, MIN(s1.cName) AS cName
+                FROM tartikelsprache s1
+                GROUP BY s1.kArtikel
+             ) ts ON ts.kArtikel = a.kArtikel
+             LEFT JOIN (
+                SELECT p1.kArtikel, MIN(p1.nNr) AS nNr
+                FROM tartikelpict p1
+                GROUP BY p1.kArtikel
+             ) pic ON pic.kArtikel = a.kArtikel
+             WHERE NOT EXISTS (SELECT 1 FROM tartikelsichtbarkeit v WHERE v.kArtikel = a.kArtikel AND v.kKundengruppe = :cg)
+               {$extraWhere}
+             ORDER BY sales.nSales DESC, a.kArtikel DESC
+             LIMIT " . (int)$limit,
+            $params
+        );
     }
 
     /**
