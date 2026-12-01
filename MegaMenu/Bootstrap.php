@@ -32,6 +32,9 @@ class Bootstrap extends Bootstrapper
 
     private static bool $adminMenuEnsured = false;
 
+    /** @var array{tag:string, label:string, url:string} Aktions-Thema aus dem BlackFriday-Plugin */
+    private array $deal = ['tag' => 'BLACK FRIDAY', 'label' => 'Black Friday', 'url' => ''];
+
     public function boot(Dispatcher $dispatcher): void
     {
         parent::boot($dispatcher);
@@ -88,7 +91,7 @@ class Bootstrap extends Bootstrapper
         $rules           = $this->discountRules();
         $this->overrides = (new ImageStore(Shop::Container()->getDB()))->all();
         $cacheKey        = 'mm_panels_' . \filemtime(__FILE__) . '_' . $langID . '_' . $cgID . '_'
-            . \md5((string)\json_encode([$rules, $this->overrides]));
+            . \md5((string)\json_encode([$rules, $this->overrides, $this->deal]));
         $cache    = null;
         $panels   = null;
         try {
@@ -183,7 +186,7 @@ class Bootstrap extends Bootstrapper
             . '<a class="mm-m__hero' . ($rootPct > 0 ? ' mm-m__hero--deal' : '') . '" href="' . $e($root->getURL()) . '">'
             . ($img !== '' ? '<span class="mm-m__hero-img"><img src="' . $e($img) . '" alt="" loading="lazy" decoding="async"></span>' : '')
             . '<span class="mm-m__hero-body">'
-            . ($rootPct > 0 ? '<span class="mm-m__kicker">Black Friday · bis zu -' . $this->pct($rootPct) . '%</span>' : '')
+            . ($rootPct > 0 ? '<span class="mm-m__kicker">' . $e($this->deal['label']) . ' · bis zu -' . $this->pct($rootPct) . '%</span>' : '')
             . '<span class="mm-m__hero-title">' . $e($root->getName()) . '</span>'
             . '<span class="mm-m__hero-cta">Alle anzeigen →</span></span></a>';
 
@@ -286,12 +289,13 @@ class Bootstrap extends Bootstrapper
         }
 
         $img   = $this->categoryImage($root, Image::SIZE_LG, 'd');
-        $promo = '<a class="mm-promo' . ($rootPct > 0 ? ' mm-promo--deal' : '') . '" href="' . $e($root->getURL()) . '">'
+        $isDeal = $rootPct > 0 && $this->deal['url'] !== '';
+        $promo  = '<a class="mm-promo' . ($rootPct > 0 ? ' mm-promo--deal' : '') . '" href="' . $e($isDeal ? $this->deal['url'] : $root->getURL()) . '">'
             . ($img !== '' ? '<span class="mm-promo__img"><img src="' . $e($img) . '" alt="" loading="lazy" decoding="async"></span>' : '')
             . '<span class="mm-promo__body">'
-            . ($rootPct > 0 ? '<span class="mm-promo__kicker">Black Friday · bis zu -' . $this->pct($rootPct) . '%</span>' : '<span class="mm-promo__kicker">Entdecken</span>')
+            . ($rootPct > 0 ? '<span class="mm-promo__kicker">' . $e($this->deal['label']) . ' · bis zu -' . $this->pct($rootPct) . '%</span>' : '<span class="mm-promo__kicker">Entdecken</span>')
             . '<span class="mm-promo__title">' . $e($root->getName()) . '</span>'
-            . '<span class="mm-promo__cta">Alle ansehen <span aria-hidden="true">→</span></span>'
+            . '<span class="mm-promo__cta">' . ($isDeal ? 'Zu den Deals' : 'Alle ansehen') . ' <span aria-hidden="true">→</span></span>'
             . '</span></a>';
 
         return '<div class="mm-panel' . ($side === '' ? ' mm-panel--flat' : '') . '" data-mm-panel>'
@@ -329,7 +333,7 @@ class Bootstrap extends Bootstrapper
             $tiles .= '<a class="mm-tile' . ($pct > 0 ? ' mm-tile--deal' : '') . '" href="' . $e($item->getURL()) . '">'
                 . '<span class="mm-tile__img">' . $visual . '</span>'
                 . '<span class="mm-tile__name">' . $e($name) . '</span>'
-                . ($pct > 0 ? '<span class="mm-tile__deal"><small>BLACK FRIDAY</small>-' . $this->pct($pct) . '%</span>' : '')
+                . ($pct > 0 ? '<span class="mm-tile__deal"><small>' . $e($this->deal['tag']) . '</small>-' . $this->pct($pct) . '%</span>' : '')
                 . '</a>';
         }
 
@@ -447,9 +451,24 @@ class Bootstrap extends Bootstrapper
             return [];
         }
         try {
-            $db = Shop::Container()->getDB();
-            if (!$class::isRunning((new $class($db))->getSettings())) {
+            $db       = Shop::Container()->getDB();
+            $settings = (new $class($db))->getSettings();
+            if (!$class::isRunning($settings)) {
                 return [];
+            }
+            if (\method_exists($class, 'design')) {
+                $theme = (string)($_COOKIE['bf_theme'] ?? '');
+                if ($theme !== '' && isset($class::DESIGNS[$theme])
+                    && \hash_equals($class::previewKey(), (string)($_COOKIE['bf_preview'] ?? ''))
+                ) {
+                    $settings['design'] = $theme;
+                }
+                $d          = $class::design($settings);
+                $this->deal = [
+                    'tag'   => (string)$d['tag'],
+                    'label' => \mb_convert_case(\mb_strtolower((string)$d['tag']), \MB_CASE_TITLE),
+                    'url'   => \rtrim((string)Shop::getURL(), '/') . '/' . $d['slug'],
+                ];
             }
             $rows = $db->getObjects(
                 'SELECT r.kKategorie, r.fRabatt, r.nInclSub, k.lft, k.rght
