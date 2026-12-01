@@ -27,9 +27,6 @@ class Bootstrap extends Bootstrapper
     private const ASSET_CSS = 'plugins/BlackFriday/templates/css/blackfriday.css';
     private const ASSET_JS  = 'plugins/BlackFriday/templates/js/blackfriday.js';
 
-    private const LANDING_SLUG     = 'blackfriday';
-    private const LANDING_TITLE    = 'Black Friday Deals';
-    private const LANDING_IDENT    = 'womosi_blackfriday';
     private const LANDING_DATEI    = 'blackfriday_page.php';
     private const LANDING_TEMPLATE = 'bf-page.tpl';
 
@@ -191,7 +188,7 @@ class Bootstrap extends Bootstrapper
         $endTs   = $s['end'] !== '' ? (int)\strtotime($s['end']) : 0;
         $shopUrl = \rtrim((string)Shop::getURL(), '/');
         $btnUrl  = \trim((string)$s['buttonUrl']);
-        $topUrl  = $btnUrl === '' ? $shopUrl . '/' . self::LANDING_SLUG : '';
+        $topUrl  = $btnUrl === '' ? $shopUrl . '/' . $this->design()['slug'] : '';
         if ($btnUrl === '') {
             $btnUrl = $this->isHomepageRequest() ? '#bf-home' : $shopUrl . '/#bf-home';
         } elseif (!\preg_match('~^(https?:)?//|^#~i', $btnUrl)) {
@@ -213,6 +210,7 @@ class Bootstrap extends Bootstrapper
             'name'        => $d['name'],
             'titleA'      => $d['title'][0],
             'titleB'      => $d['title'][1],
+            'slug'        => $d['slug'],
             'max'         => self::fmtPct($max),
             'endIso'      => $endTs > 0 && (int)($s['countdown'] ?? 1) === 1 ? \date('c', $endTs) : '',
             'topText'     => \str_replace('{max}', self::fmtPct($max), (string)$s['topText']),
@@ -422,7 +420,7 @@ class Bootstrap extends Bootstrapper
     }
 
     /**
-     * Legt die Plugin-Seite /blackfriday (versteckte Linkgruppe) einmalig an.
+     * Legt je Thema eine Plugin-Seite (/blackfriday, /weihnachten) in der versteckten Linkgruppe einmalig an.
      */
     private function ensureLandingPage(): void
     {
@@ -430,16 +428,34 @@ class Bootstrap extends Bootstrapper
         if ($pluginID <= 0) {
             return;
         }
+        foreach (DiscountService::DESIGNS as $design) {
+            $this->ensurePage($pluginID, (string)$design['slug'], $design['page']);
+        }
+    }
+
+    /**
+     * @param array<string, string> $page
+     */
+    private function ensurePage(int $pluginID, string $slug, array $page): void
+    {
         try {
-            $svc = $this->service();
-            if ($svc->getMeta('landing_link') !== '') {
-                return;
-            }
+            $svc   = $this->service();
+            $known = (int)$svc->getMeta($page['meta']);
             $db    = Shop::Container()->getDB();
+            if ($known > 0) {
+                $flag = \sys_get_temp_dir() . '/bf_link_' . $known . '_' . \md5(__DIR__);
+                if (\is_file($flag) && \filemtime($flag) > \time() - 3600) {
+                    return;
+                }
+                if ($db->getSingleObject('SELECT kLink FROM tlink WHERE kLink = :k AND kPlugin = :p', ['k' => $known, 'p' => $pluginID]) !== null) {
+                    @\touch($flag);
+                    return;
+                }
+            }
             $kLink = 0;
             $seo   = $db->getSingleObject(
                 "SELECT kKey FROM tseo WHERE cKey = 'kLink' AND cSeo = :seo ORDER BY kSprache ASC LIMIT 1",
-                ['seo' => self::LANDING_SLUG]
+                ['seo' => $slug]
             );
             if ($seo !== null) {
                 $kLink = (int)$seo->kKey;
@@ -450,7 +466,7 @@ class Bootstrap extends Bootstrapper
                 $data   = [
                     'kLink'              => 0,
                     'kPlugin'            => $pluginID,
-                    'cName'              => self::LANDING_TITLE,
+                    'cName'              => $page['name'],
                     'nLinkart'           => \LINKTYP_PLUGIN,
                     'nSort'              => 0,
                     'bSSL'               => 0,
@@ -458,19 +474,19 @@ class Bootstrap extends Bootstrapper
                     'bIsFluid'           => 1,
                     'cSichtbarNachLogin' => 'N',
                     'cNoFollow'          => 'N',
-                    'cIdentifier'        => self::LANDING_IDENT,
+                    'cIdentifier'        => $page['ident'],
                     'linkTarget'         => '_self',
                     'cKundengruppen'     => '_DBNULL_',
                     'kLinkgruppe'        => $lgID,
                 ];
                 foreach (LanguageHelper::getAllLanguages(0, true) as $language) {
                     $iso = $language->getIso();
-                    $data['cName_' . $iso]            = self::LANDING_TITLE;
-                    $data['cTitle_' . $iso]           = 'Black Friday Deals | Bremer Sitzbezüge';
-                    $data['cSeo_' . $iso]             = self::LANDING_SLUG;
+                    $data['cName_' . $iso]            = $page['name'];
+                    $data['cTitle_' . $iso]           = $page['title'];
+                    $data['cSeo_' . $iso]             = $slug;
                     $data['cContent_' . $iso]         = '';
-                    $data['cMetaTitle_' . $iso]       = 'Black Friday Deals – Sitzbezüge stark reduziert | Bremer Sitzbezüge';
-                    $data['cMetaDescription_' . $iso] = 'Black Friday bei Bremer Sitzbezüge: Auto- und Wohnmobil-Sitzbezüge stark reduziert. Nur für kurze Zeit – jetzt Deals sichern.';
+                    $data['cMetaTitle_' . $iso]       = $page['mtitle'];
+                    $data['cMetaDescription_' . $iso] = $page['mdesc'];
                 }
                 $kLink = (int)(new LinkAdmin($db, Shop::Container()->getCache()))->createOrUpdateLink($data)->getID();
             }
@@ -486,7 +502,7 @@ class Bootstrap extends Bootstrapper
                 $row->cFullscreenTemplate = '_DBNULL_';
                 $db->insert('tpluginlinkdatei', $row);
             }
-            $svc->setMeta('landing_link', (string)$kLink);
+            $svc->setMeta($page['meta'], (string)$kLink);
             Shop::Container()->getCache()->flushTags([\CACHING_GROUP_CORE]);
         } catch (\Throwable $e) {
             \error_log('[BlackFriday] landing page: ' . $e->getMessage());

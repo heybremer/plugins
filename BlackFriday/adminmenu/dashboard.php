@@ -400,7 +400,7 @@ $lastApply = $svc->getMeta('last_apply');
                                     <b style="background:<?= $tp['gold'] ?>;color:<?= $tp['ink'] ?>"><?= bf_h($dv['tag']) ?></b>
                                     <i style="background:<?= $tp['red'] ?>">-20%</i>
                                 </span>
-                                <span class="bf-themename"><?= bf_h($dv['label']) ?></span>
+                                <span class="bf-themename"><?= bf_h($dv['label']) ?> <small class="text-muted">· Landingpage /<?= bf_h($dv['slug']) ?></small></span>
                             </label>
                         <?php } ?>
                     </div>

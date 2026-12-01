@@ -119,6 +119,15 @@ final class DiscountService
             'action' => 'Black-Friday-Aktion',
             'title'  => ['BLACK', 'FRIDAY'],
             'home'   => 'BLACK FRIDAY',
+            'slug'   => 'blackfriday',
+            'page'   => [
+                'meta'  => 'landing_link',
+                'ident' => 'womosi_blackfriday',
+                'name'  => 'Black Friday Deals',
+                'title' => 'Black Friday Deals | Bremer Sitzbezüge',
+                'mtitle' => 'Black Friday Deals – Sitzbezüge stark reduziert | Bremer Sitzbezüge',
+                'mdesc' => 'Black Friday bei Bremer Sitzbezüge: Auto- und Wohnmobil-Sitzbezüge stark reduziert. Nur für kurze Zeit – jetzt Deals sichern.',
+            ],
         ],
         'advent' => [
             'label'  => 'Adventsangebote (Dunkelgrün / Rot / Gold)',
@@ -128,6 +137,15 @@ final class DiscountService
             'action' => 'Adventsaktion',
             'title'  => ['ADVENTS', 'ANGEBOTE'],
             'home'   => 'ADVENTSANGEBOTE',
+            'slug'   => 'weihnachten',
+            'page'   => [
+                'meta'  => 'landing_link_advent',
+                'ident' => 'womosi_weihnachten',
+                'name'  => 'Adventsangebote',
+                'title' => 'Adventsangebote zu Weihnachten | Bremer Sitzbezüge',
+                'mtitle' => 'Adventsangebote – Sitzbezüge zu Weihnachten reduziert | Bremer Sitzbezüge',
+                'mdesc' => 'Adventsangebote bei Bremer Sitzbezüge: Auto- und Wohnmobil-Sitzbezüge vor Weihnachten stark reduziert. Jetzt Geschenk- und Winter-Deals sichern.',
+            ],
         ],
     ];
 

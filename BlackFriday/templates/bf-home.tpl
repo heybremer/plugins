@@ -39,7 +39,7 @@
                     {/foreach}
                 </div>
                 {if $g.oneRow}
-                    <div class="bf-home__more"><a class="bf-home__more-btn" href="{$bfShopUrl}/blackfriday">Mehr {$g.title|escape:'html'} &rarr;</a></div>
+                    <div class="bf-home__more"><a class="bf-home__more-btn" href="{$bfShopUrl}/{$bf.slug|escape:'html'}">Mehr {$g.title|escape:'html'} &rarr;</a></div>
                 {/if}
             </div>
         {/foreach}
