@@ -32,8 +32,8 @@ class Bootstrap extends Bootstrapper
 
     private static bool $adminMenuEnsured = false;
 
-    /** @var array{tag:string, label:string, url:string} Aktions-Thema aus dem BlackFriday-Plugin */
-    private array $deal = ['tag' => 'BLACK FRIDAY', 'label' => 'Black Friday', 'url' => ''];
+    /** @var array{tag:string, label:string, url:string, noPct:bool} Aktions-Thema aus dem BlackFriday-Plugin */
+    private array $deal = ['tag' => 'BLACK FRIDAY', 'label' => 'Black Friday', 'url' => '', 'noPct' => false];
 
     public function boot(Dispatcher $dispatcher): void
     {
@@ -186,7 +186,7 @@ class Bootstrap extends Bootstrapper
             . '<a class="mm-m__hero' . ($rootPct > 0 ? ' mm-m__hero--deal' : '') . '" href="' . $e($root->getURL()) . '">'
             . ($img !== '' ? '<span class="mm-m__hero-img"><img src="' . $e($img) . '" alt="" loading="lazy" decoding="async"></span>' : '')
             . '<span class="mm-m__hero-body">'
-            . ($rootPct > 0 ? '<span class="mm-m__kicker">' . $e($this->deal['label']) . ' · bis zu -' . $this->pct($rootPct) . '%</span>' : '')
+            . ($rootPct > 0 ? '<span class="mm-m__kicker">' . $e($this->deal['label']) . $this->upTo($rootPct) . '</span>' : '')
             . '<span class="mm-m__hero-title">' . $e($root->getName()) . '</span>'
             . '<span class="mm-m__hero-cta">Alle anzeigen →</span></span></a>';
 
@@ -196,7 +196,7 @@ class Bootstrap extends Bootstrapper
         $first = true;
         foreach ($children as $child) {
             $pct   = $this->discountFor($child, $rules, true);
-            $badge = $pct > 0 ? '<span class="mm-m__deal">-' . $this->pct($pct) . '%</span>' : '';
+            $badge = $this->showPct($pct) ? '<span class="mm-m__deal">-' . $this->pct($pct) . '%</span>' : '';
             if (!$child->hasChildren()) {
                 $html .= '<a class="mm-m__row" href="' . $e($child->getURL()) . '"><span class="mm-m__row-name">'
                     . $e($child->getName()) . '</span>' . $badge . '<span class="mm-m__chev" aria-hidden="true">›</span></a>';
@@ -237,7 +237,7 @@ class Bootstrap extends Bootstrapper
             $tiles .= '<a class="mm-m__tile" href="' . $e($item->getURL()) . '">'
                 . '<span class="mm-m__tile-img">' . $visual . '</span>'
                 . '<span class="mm-m__tile-name">' . $e($name) . '</span>'
-                . ($pct > 0 ? '<span class="mm-m__tile-deal">-' . $this->pct($pct) . '%</span>' : '')
+                . ($this->showPct($pct) ? '<span class="mm-m__tile-deal">-' . $this->pct($pct) . '%</span>' : '')
                 . '</a>';
         }
 
@@ -273,7 +273,7 @@ class Bootstrap extends Bootstrapper
             $i = 0;
             foreach ($children as $child) {
                 $pct   = $this->discountFor($child, $rules, true);
-                $badge = $pct > 0 ? '<span class="mm-tab__deal">-' . $this->pct($pct) . '%</span>' : '';
+                $badge = $this->showPct($pct) ? '<span class="mm-tab__deal">-' . $this->pct($pct) . '%</span>' : '';
                 $count = $child->hasChildren() ? '<span class="mm-tab__count">' . \count($child->getChildren()) . '</span>' : '';
                 if ($child->hasChildren()) {
                     $side  .= '<a class="mm-tab' . ($i === 0 ? ' is-active' : '') . '" href="' . $e($child->getURL())
@@ -293,7 +293,7 @@ class Bootstrap extends Bootstrapper
         $promo  = '<a class="mm-promo' . ($rootPct > 0 ? ' mm-promo--deal' : '') . '" href="' . $e($isDeal ? $this->deal['url'] : $root->getURL()) . '">'
             . ($img !== '' ? '<span class="mm-promo__img"><img src="' . $e($img) . '" alt="" loading="lazy" decoding="async"></span>' : '')
             . '<span class="mm-promo__body">'
-            . ($rootPct > 0 ? '<span class="mm-promo__kicker">' . $e($this->deal['label']) . ' · bis zu -' . $this->pct($rootPct) . '%</span>' : '<span class="mm-promo__kicker">Entdecken</span>')
+            . ($rootPct > 0 ? '<span class="mm-promo__kicker">' . $e($this->deal['label']) . $this->upTo($rootPct) . '</span>' : '<span class="mm-promo__kicker">Entdecken</span>')
             . '<span class="mm-promo__title">' . $e($root->getName()) . '</span>'
             . '<span class="mm-promo__cta">' . ($isDeal ? 'Zu den Deals' : 'Alle ansehen') . ' <span aria-hidden="true">→</span></span>'
             . '</span></a>';
@@ -333,7 +333,7 @@ class Bootstrap extends Bootstrapper
             $tiles .= '<a class="mm-tile' . ($pct > 0 ? ' mm-tile--deal' : '') . '" href="' . $e($item->getURL()) . '">'
                 . '<span class="mm-tile__img">' . $visual . '</span>'
                 . '<span class="mm-tile__name">' . $e($name) . '</span>'
-                . ($pct > 0 ? '<span class="mm-tile__deal"><small>' . $e($this->deal['tag']) . '</small>-' . $this->pct($pct) . '%</span>' : '')
+                . ($this->showPct($pct) ? '<span class="mm-tile__deal"><small>' . $e($this->deal['tag']) . '</small>-' . $this->pct($pct) . '%</span>' : '')
                 . '</a>';
         }
 
@@ -468,6 +468,7 @@ class Bootstrap extends Bootstrapper
                     'tag'   => (string)$d['tag'],
                     'label' => \mb_convert_case(\mb_strtolower((string)$d['tag']), \MB_CASE_TITLE),
                     'url'   => \rtrim((string)Shop::getURL(), '/') . '/' . $d['slug'],
+                    'noPct' => \method_exists($class, 'hidesPercents') && $class::hidesPercents($settings),
                 ];
             }
             $rows = $db->getObjects(
@@ -512,6 +513,16 @@ class Bootstrap extends Bootstrapper
         }
 
         return $max;
+    }
+
+    private function showPct(float $pct): bool
+    {
+        return $pct > 0 && !$this->deal['noPct'];
+    }
+
+    private function upTo(float $pct): string
+    {
+        return $this->showPct($pct) ? ' · bis zu -' . $this->pct($pct) . '%' : '';
     }
 
     private function pct(float $v): string

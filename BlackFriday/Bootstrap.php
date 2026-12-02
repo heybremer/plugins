@@ -326,10 +326,18 @@ class Bootstrap extends Bootstrapper
             $oldLoc   = (string)($product->Preise->alterVKLocalized[$net] ?? '');
             $newLoc   = (string)($product->Preise->cVKLocalized[$net] ?? '');
         }
+        $showPct  = !$this->noPct();
+        $refLabel = '';
+        if ((int)($this->getSettings()['hidePct'] ?? 0) === DiscountService::PCT_LOW30) {
+            [$showPct, $real, $oldPrice, $oldLoc] = $this->lowest30Claim($product, $cg, $net, $newPrice);
+            $refLabel = 'Niedrigster Preis der letzten 30 Tage';
+        }
         $smarty->assign('bfDeal', [
-            'pct'  => self::fmtPct($real),
-            'old'  => $oldLoc,
-            'new'  => $newLoc,
+            'pct'     => self::fmtPct($real),
+            'showPct' => $showPct,
+            'refLabel' => $refLabel,
+            'old'     => $oldLoc,
+            'new'     => $newLoc,
             'save'    => $oldPrice > $newPrice ? Preise::getLocalizedPriceString($oldPrice - $newPrice) : '',
             'preview' => $simulate,
         ]);
@@ -348,7 +356,7 @@ class Bootstrap extends Bootstrapper
             $info->prepend($html);
         }
         $gallery = $doc->find('#gallery_wrapper')->eq(0);
-        if ($gallery->length > 0 && !$this->noPct()) {
+        if ($gallery->length > 0 && $showPct) {
             $gallery->prepend(
                 '<div class="bf-ribbon" aria-hidden="true"><span>' . $this->tag() . '</span><strong>-'
                 . \htmlspecialchars(self::fmtPct($real), \ENT_QUOTES, 'UTF-8') . '%</strong></div>'
@@ -978,7 +986,27 @@ class Bootstrap extends Bootstrapper
      */
     private function noPct(): bool
     {
-        return (int)($this->getSettings()['hidePct'] ?? 0) === 1;
+        return DiscountService::hidesPercents($this->getSettings());
+    }
+
+    /**
+     * Ersparnis nur gegenüber dem niedrigsten Preis der 30 Tage vor Aktionsbeginn.
+     *
+     * @return array{0: bool, 1: float, 2: float, 3: string} [anzeigen, Prozent, Referenzpreis, Referenzpreis formatiert]
+     */
+    private function lowest30Claim(object $product, int $cg, int $net, float $newPrice): array
+    {
+        $refNet = $this->service()->lowestPrice30((int)($product->kArtikel ?? 0), $cg, (string)$this->getSettings()['start']);
+        if ($refNet === null || $refNet <= 0) {
+            return [false, 0.0, 0.0, ''];
+        }
+        $ref = $net === 1 ? $refNet : Tax::getGross($refNet, (float)($product->fMwSt ?? 0));
+        $pct = $ref > $newPrice ? \floor((1 - $newPrice / $ref) * 100) : 0.0;
+        if ($pct < 1) {
+            return [false, 0.0, 0.0, ''];
+        }
+
+        return [true, $pct, $ref, Preise::getLocalizedPriceString($ref)];
     }
 
     private function stripPriceClaims($doc): void
@@ -998,9 +1026,11 @@ class Bootstrap extends Bootstrapper
         if (!$this->noPct()) {
             return \str_replace('{max}', self::fmtPct($max), $text);
         }
-        $text = \trim((string)\preg_replace('~\s*(bis zu\s*)?-?\{max\}\s*%\s*~iu', ' ', $text));
+        if (\str_contains($text, '{max}')) {
+            return 'Attraktive Angebote in ausgewählten Kategorien';
+        }
 
-        return $text !== '' ? \mb_strtoupper(\mb_substr($text, 0, 1)) . \mb_substr($text, 1) : '';
+        return $text;
     }
 
     private function service(): DiscountService

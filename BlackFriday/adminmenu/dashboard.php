@@ -75,7 +75,7 @@ if ($action !== '' && Form::validateToken()) {
                         'th' => !empty($_POST['nTheme']) ? 1 : 0,
                         'cd' => !empty($_POST['nCouponOnDeals']) ? 1 : 0,
                         'cdn' => !empty($_POST['nCountdown']) ? 1 : 0,
-                        'hp' => !empty($_POST['nHidePct']) ? 1 : 0,
+                        'hp' => \in_array((int)($_POST['nHidePct'] ?? 0), [DiscountService::PCT_SHOW, DiscountService::PCT_HIDE, DiscountService::PCT_LOW30], true) ? (int)$_POST['nHidePct'] : 0,
                         'tt' => \mb_substr(\trim((string)($_POST['cTopText'] ?? '')), 0, 255),
                         'dg' => $design,
                         'ht' => $title,
@@ -467,7 +467,7 @@ $lastApply = $svc->getMeta('last_apply');
                     </div>
                 </div>
                 <div class="form-row mb-2">
-                    <?php foreach (['nHeaderBar' => ['headerBar', 'Header-Leiste'], 'nHomeBlock' => ['homeBlock', 'Startseiten-Bereich'], 'nProductBlock' => ['productBlock', 'Deal-Box auf Produktseite'], 'nTheme' => ['theme', 'Theme-Farben (Preise/Ribbons)'], 'nCountdown' => ['countdown', 'Countdown anzeigen'], 'nCouponOnDeals' => ['couponOnDeals', 'Aktionscoupons zusätzlich auf Deal-Artikel erlauben'], 'nHidePct' => ['hidePct', 'Ohne Rabatt-Badges, Prozente, Streich- und UVP-Preise (PAngV § 11, 30-Tage-Regel)']] as $name => [$key, $label]) { ?>
+                    <?php foreach (['nHeaderBar' => ['headerBar', 'Header-Leiste'], 'nHomeBlock' => ['homeBlock', 'Startseiten-Bereich'], 'nProductBlock' => ['productBlock', 'Deal-Box auf Produktseite'], 'nTheme' => ['theme', 'Theme-Farben (Preise/Ribbons)'], 'nCountdown' => ['countdown', 'Countdown anzeigen'], 'nCouponOnDeals' => ['couponOnDeals', 'Aktionscoupons zusätzlich auf Deal-Artikel erlauben']] as $name => [$key, $label]) { ?>
                         <div class="col-md-3">
                             <div class="custom-control custom-checkbox">
                                 <input type="checkbox" class="custom-control-input" id="bf<?= $name ?>" name="<?= $name ?>" value="1"<?= (int)$s[$key] === 1 ? ' checked' : '' ?>>
@@ -475,6 +475,30 @@ $lastApply = $svc->getMeta('last_apply');
                             </div>
                         </div>
                     <?php } ?>
+                </div>
+                <?php
+                $logFrom = '';
+                try {
+                    $logFrom = (string)($db->getSingleObject('SELECT MIN(dDay) AS d FROM ' . DiscountService::T_PRICES)->d ?? '');
+                } catch (\Throwable $e) {
+                }
+                ?>
+                <div class="form-group">
+                    <label for="bfHidePct">Preisangaben (PAngV § 11)</label>
+                    <select class="form-control" id="bfHidePct" name="nHidePct">
+                        <?php foreach ([
+                            DiscountService::PCT_SHOW  => 'Normal: Rabatt-Badges, Prozente, Streich- und UVP-Preise anzeigen',
+                            DiscountService::PCT_HIDE  => 'Ausblenden: keine Badges, Prozente, Streich- und UVP-Preise',
+                            DiscountService::PCT_LOW30 => '30-Tage-Tiefstpreis: Prozent nur gegenüber dem niedrigsten Preis der 30 Tage vor Aktionsbeginn',
+                        ] as $val => $lbl) { ?>
+                            <option value="<?= $val ?>"<?= (int)$s['hidePct'] === $val ? ' selected' : '' ?>><?= bf_h($lbl) ?></option>
+                        <?php } ?>
+                    </select>
+                    <small class="form-text text-muted">
+                        Im 30-Tage-Modus erscheinen Prozent und Referenzpreis nur auf der Produktseite und nur, wenn das Preisprotokoll
+                        die 30 Tage vor dem Aktionsstart vollständig abdeckt. Kategorie-, Menü- und Banner-Prozente bleiben ausgeblendet.
+                        Preisprotokoll seit: <strong><?= $logFrom !== '' ? bf_h(\date('d.m.Y', (int)\strtotime($logFrom))) : 'noch keine Daten' ?></strong>
+                    </small>
                 </div>
                 <div class="form-group">
                     <label for="bfTop">Header-Text</label>

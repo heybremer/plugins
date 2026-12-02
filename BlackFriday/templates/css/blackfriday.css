@@ -315,6 +315,11 @@
     color: #d4d4d4;
 }
 .bf-deal__save strong { color: var(--bf-yellow); }
+.bf-deal__ref {
+    margin: 4px 0 0;
+    color: #d4d4d4;
+    font-size: .9em;
+}
 .bf-deal__preview {
     margin: 8px 0 0;
     padding: 6px 10px;

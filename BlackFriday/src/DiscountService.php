@@ -20,6 +20,12 @@ final class DiscountService
     public const T_TARGET   = 'twomosi_bf_target';
     public const T_APPLIED  = 'twomosi_bf_applied';
     public const T_META     = 'twomosi_bf_meta';
+    public const T_PRICES   = 'twomosi_bf_price_log';
+
+    /** Preisangaben: normal, Prozente/Streichpreise ausblenden, nur gegen 30-Tage-Tiefstpreis (PAngV § 11) */
+    public const PCT_SHOW   = 0;
+    public const PCT_HIDE   = 1;
+    public const PCT_LOW30  = 2;
 
     private const TICK_SECONDS = 600;
 
@@ -264,6 +270,92 @@ final class DiscountService
     }
 
     /**
+     * Pauschale Prozentangaben (Kategorien, Serien, Menü, Banner) sind nur im Normalmodus erlaubt.
+     *
+     * @param array<string, mixed> $s
+     */
+    public static function hidesPercents(array $s): bool
+    {
+        return (int)($s['hidePct'] ?? self::PCT_SHOW) !== self::PCT_SHOW;
+    }
+
+    /**
+     * Tagesweise niedrigster tatsächlich verlangter Nettopreis je Artikel/Kundengruppe
+     * (Grundpreis abzüglich Kategorierabatt bzw. aktiver Sonderpreis), höchstens stündlich.
+     */
+    public function logPrices(): void
+    {
+        $now = \time();
+        if ((int)$this->getMeta('price_log_at') > $now - 3600) {
+            return;
+        }
+        $this->setMeta('price_log_at', (string)$now);
+        $this->db->executeQuery(
+            'CREATE TABLE IF NOT EXISTS ' . self::T_PRICES . ' (
+                kArtikel INT UNSIGNED NOT NULL,
+                kKundengruppe INT UNSIGNED NOT NULL,
+                dDay DATE NOT NULL,
+                fNet DOUBLE NOT NULL,
+                PRIMARY KEY (kArtikel, kKundengruppe, dDay),
+                KEY idx_day (dDay)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+        $this->db->executeQuery(
+            'INSERT INTO ' . self::T_PRICES . ' (kArtikel, kKundengruppe, dDay, fNet)
+             SELECT x.kArtikel, x.kKundengruppe, CURDATE(), LEAST(x.fRegular, COALESCE(x.fSpecial, x.fRegular))
+               FROM (
+                    SELECT p.kArtikel, p.kKundengruppe,
+                           MIN(pd.fVKNetto) * (1 - IF(MAX(p.noDiscount) = 1, 0, COALESCE(MAX(r.fRabatt), 0)) / 100) AS fRegular,
+                           MIN(sp.fNettoPreis) AS fSpecial
+                      FROM tpreis p
+                      JOIN tpreisdetail pd ON pd.kPreis = p.kPreis AND pd.nAnzahlAb <= 1
+                      LEFT JOIN tartikelkategorierabatt r ON r.kArtikel = p.kArtikel AND r.kKundengruppe = p.kKundengruppe
+                      LEFT JOIN tartikelsonderpreis asp ON asp.kArtikel = p.kArtikel
+                           AND asp.cAktiv = "Y" AND asp.dStart <= CURDATE()
+                           AND (asp.nIstDatum = 0 OR asp.dEnde >= CURDATE())
+                      LEFT JOIN tsonderpreise sp ON sp.kArtikelSonderpreis = asp.kArtikelSonderpreis
+                           AND sp.kKundengruppe = p.kKundengruppe AND sp.fNettoPreis > 0
+                     WHERE COALESCE(p.kKunde, 0) = 0
+                     GROUP BY p.kArtikel, p.kKundengruppe
+               ) x
+              WHERE x.fRegular > 0
+             ON DUPLICATE KEY UPDATE fNet = LEAST(fNet, VALUES(fNet))'
+        );
+        $this->db->executeQuery('DELETE FROM ' . self::T_PRICES . ' WHERE dDay < CURDATE() - INTERVAL 120 DAY');
+    }
+
+    /**
+     * Niedrigster Nettopreis der 30 Tage vor Beginn der Preissenkung; null, solange das Protokoll
+     * diesen Zeitraum nicht vollständig abdeckt.
+     */
+    public function lowestPrice30(int $productID, int $customerGroupID, string $reductionStart): ?float
+    {
+        $start = $reductionStart !== '' ? \strtotime($reductionStart) : false;
+        if ($start === false) {
+            return null;
+        }
+        try {
+            $row = $this->db->getSingleObject(
+                'SELECT MIN(fNet) AS fMin, MIN(dDay) AS dFirst FROM ' . self::T_PRICES . '
+                  WHERE kArtikel = :a AND kKundengruppe = :g AND dDay >= :from AND dDay < :to',
+                [
+                    'a'    => $productID,
+                    'g'    => $customerGroupID,
+                    'from' => \date('Y-m-d', \strtotime('-30 days', $start)),
+                    'to'   => \date('Y-m-d', $start),
+                ]
+            );
+        } catch (\Throwable $e) {
+            return null;
+        }
+        if ($row === null || $row->fMin === null || (string)$row->dFirst > \date('Y-m-d', \strtotime('-30 days', $start))) {
+            return null;
+        }
+
+        return (float)$row->fMin;
+    }
+
+    /**
      * @return list<object{kRule:int,kKategorie:int,fRabatt:float,nInclSub:int,nActive:int}>
      */
     public function getRules(): array
@@ -447,6 +539,12 @@ final class DiscountService
         try {
             $this->db->executeQuery('SET SESSION max_statement_time = 0');
         } catch (\Throwable $e) {
+        }
+
+        try {
+            $this->logPrices();
+        } catch (\Throwable $e) {
+            \error_log('[BlackFriday] price log: ' . $e->getMessage());
         }
 
         $running = self::isRunning($this->getSettings(), $now);
