@@ -189,6 +189,10 @@
     border-radius: 4px;
     box-shadow: 0 4px 14px rgba(225, 6, 0, .45);
 }
+.bf-cat__badge--label {
+    font-size: 13px;
+    letter-spacing: .02em;
+}
 .bf-cat__img {
     width: 100%;
     aspect-ratio: 3 / 2;
@@ -382,6 +386,7 @@
     font-weight: 900;
     color: var(--bf-yellow);
 }
+.bf-ribbon.bf-ribbon--label strong { font-size: 17px; margin-top: 2px; }
 
 /* Theme: native Rabattanzeige in Listen und Detail */
 .bf-theme.bf-deal-page #product-offer .price_wrapper .price { color: var(--bf-red); }
@@ -466,6 +471,7 @@ body.bf-active .fk-micro-serie-tile.is-active {
     color: var(--bf-white);
     margin-bottom: 2px;
 }
+.bf-serie-badge.bf-serie-badge--label { font-size: 11px; }
 .fk-micro-serie-tile .bf-serie-badge {
     top: 6px;
     left: 6px;

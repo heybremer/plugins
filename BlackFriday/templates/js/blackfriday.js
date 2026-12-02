@@ -95,7 +95,7 @@
                 }
             });
             var badge = host.querySelector(':scope > .bf-serie-badge');
-            if (pct <= 0 || window.BF_NOPCT) {
+            if (pct <= 0) {
                 if (badge) {
                     badge.remove();
                 }
@@ -107,7 +107,10 @@
                 badge.className = 'bf-serie-badge';
                 host.insertBefore(badge, host.firstChild);
             }
-            var text = '-' + fmt(pct) + '%';
+            var text = window.BF_NOPCT
+                ? String(window.BF_BADGE || 'Angebot').replace(/[<>&"]/g, '')
+                : '-' + fmt(pct) + '%';
+            badge.classList.toggle('bf-serie-badge--label', !!window.BF_NOPCT);
             if (badge.getAttribute('data-pct') !== text) {
                 badge.setAttribute('data-pct', text);
                 badge.innerHTML = '<small>' + tag() + '</small>' + text;

@@ -32,8 +32,8 @@ class Bootstrap extends Bootstrapper
 
     private static bool $adminMenuEnsured = false;
 
-    /** @var array{tag:string, label:string, url:string, noPct:bool} Aktions-Thema aus dem BlackFriday-Plugin */
-    private array $deal = ['tag' => 'BLACK FRIDAY', 'label' => 'Black Friday', 'url' => '', 'noPct' => false];
+    /** @var array{tag:string, label:string, url:string, noPct:bool, short:string} Aktions-Thema aus dem BlackFriday-Plugin */
+    private array $deal = ['tag' => 'BLACK FRIDAY', 'label' => 'Black Friday', 'url' => '', 'noPct' => false, 'short' => 'Angebot'];
 
     public function boot(Dispatcher $dispatcher): void
     {
@@ -196,7 +196,7 @@ class Bootstrap extends Bootstrapper
         $first = true;
         foreach ($children as $child) {
             $pct   = $this->discountFor($child, $rules, true);
-            $badge = $this->showPct($pct) ? '<span class="mm-m__deal">-' . $this->pct($pct) . '%</span>' : '';
+            $badge = $pct > 0 ? '<span class="mm-m__deal">' . $e($this->dealText($pct)) . '</span>' : '';
             if (!$child->hasChildren()) {
                 $html .= '<a class="mm-m__row" href="' . $e($child->getURL()) . '"><span class="mm-m__row-name">'
                     . $e($child->getName()) . '</span>' . $badge . '<span class="mm-m__chev" aria-hidden="true">›</span></a>';
@@ -237,7 +237,7 @@ class Bootstrap extends Bootstrapper
             $tiles .= '<a class="mm-m__tile" href="' . $e($item->getURL()) . '">'
                 . '<span class="mm-m__tile-img">' . $visual . '</span>'
                 . '<span class="mm-m__tile-name">' . $e($name) . '</span>'
-                . ($this->showPct($pct) ? '<span class="mm-m__tile-deal">-' . $this->pct($pct) . '%</span>' : '')
+                . ($pct > 0 ? '<span class="mm-m__tile-deal">' . $e($this->dealText($pct)) . '</span>' : '')
                 . '</a>';
         }
 
@@ -273,7 +273,7 @@ class Bootstrap extends Bootstrapper
             $i = 0;
             foreach ($children as $child) {
                 $pct   = $this->discountFor($child, $rules, true);
-                $badge = $this->showPct($pct) ? '<span class="mm-tab__deal">-' . $this->pct($pct) . '%</span>' : '';
+                $badge = $pct > 0 ? '<span class="mm-tab__deal">' . $e($this->dealText($pct)) . '</span>' : '';
                 $count = $child->hasChildren() ? '<span class="mm-tab__count">' . \count($child->getChildren()) . '</span>' : '';
                 if ($child->hasChildren()) {
                     $side  .= '<a class="mm-tab' . ($i === 0 ? ' is-active' : '') . '" href="' . $e($child->getURL())
@@ -333,7 +333,7 @@ class Bootstrap extends Bootstrapper
             $tiles .= '<a class="mm-tile' . ($pct > 0 ? ' mm-tile--deal' : '') . '" href="' . $e($item->getURL()) . '">'
                 . '<span class="mm-tile__img">' . $visual . '</span>'
                 . '<span class="mm-tile__name">' . $e($name) . '</span>'
-                . ($this->showPct($pct) ? '<span class="mm-tile__deal"><small>' . $e($this->deal['tag']) . '</small>-' . $this->pct($pct) . '%</span>' : '')
+                . ($pct > 0 ? '<span class="mm-tile__deal"><small>' . $e($this->deal['tag']) . '</small>' . $e($this->dealText($pct)) . '</span>' : '')
                 . '</a>';
         }
 
@@ -469,6 +469,7 @@ class Bootstrap extends Bootstrapper
                     'label' => \mb_convert_case(\mb_strtolower((string)$d['tag']), \MB_CASE_TITLE),
                     'url'   => \rtrim((string)Shop::getURL(), '/') . '/' . $d['slug'],
                     'noPct' => \method_exists($class, 'hidesPercents') && $class::hidesPercents($settings),
+                    'short' => (string)($d['short'] ?? 'Angebot'),
                 ];
             }
             $rows = $db->getObjects(
@@ -518,6 +519,11 @@ class Bootstrap extends Bootstrapper
     private function showPct(float $pct): bool
     {
         return $pct > 0 && !$this->deal['noPct'];
+    }
+
+    private function dealText(float $pct): string
+    {
+        return $this->deal['noPct'] ? $this->deal['short'] : '-' . $this->pct($pct) . '%';
     }
 
     private function upTo(float $pct): string

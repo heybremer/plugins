@@ -48,7 +48,7 @@
                     <div class="bf-home__grid">
                         {foreach $g.items as $c}
                             <a class="bf-cat" href="{$c.url|escape:'html'}">
-                                {if !$bf.noPct}{if !empty($c.super)}<span class="bf-cat__badge bf-cat__badge--super">Advent-Superangebot</span>{else}<span class="bf-cat__badge">-{$c.pct}%</span>{/if}{/if}
+                                {if $bf.noPct}<span class="bf-cat__badge bf-cat__badge--label">{$bf.badge|escape:'html'}</span>{elseif !empty($c.super)}<span class="bf-cat__badge bf-cat__badge--super">Advent-Superangebot</span>{else}<span class="bf-cat__badge">-{$c.pct}%</span>{/if}
                                 {if $c.img !== ''}
                                     <img class="bf-cat__img" src="{$c.img|escape:'html'}" alt="" loading="lazy" width="240" height="160">
                                 {else}

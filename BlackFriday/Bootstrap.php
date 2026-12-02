@@ -151,7 +151,8 @@ class Bootstrap extends Bootstrapper
         $head = $doc->find('head')->eq(0);
         if ($head->length > 0) {
             $head->append('<script>window.BF_SERIES=' . \str_replace('</', '<\/', $series) . ';window.BF_TAG=' . \json_encode($this->tag())
-                . ';window.BF_NOPCT=' . ($this->noPct() ? 'true' : 'false') . ';</script>');
+                . ';window.BF_NOPCT=' . ($this->noPct() ? 'true' : 'false')
+                . ';window.BF_BADGE=' . \json_encode((string)$this->design()['short']) . ';</script>');
         }
 
         if ((int)$s['headerBar'] === 1) {
@@ -223,6 +224,7 @@ class Bootstrap extends Bootstrapper
             'endIso'      => $endTs > 0 && (int)($s['countdown'] ?? 1) === 1 ? \date('c', $endTs) : '',
             'topText'     => $this->topText((string)$s['topText'], $max),
             'noPct'       => $this->noPct(),
+            'badge'       => (string)$d['badge'],
             'homeTitle'   => (string)$s['homeTitle'],
             'homeSub'     => (string)$s['homeSub'],
             'buttonLabel' => (string)$s['buttonLabel'],
@@ -356,11 +358,12 @@ class Bootstrap extends Bootstrapper
             $info->prepend($html);
         }
         $gallery = $doc->find('#gallery_wrapper')->eq(0);
-        if ($gallery->length > 0 && $showPct) {
-            $gallery->prepend(
-                '<div class="bf-ribbon" aria-hidden="true"><span>' . $this->tag() . '</span><strong>-'
-                . \htmlspecialchars(self::fmtPct($real), \ENT_QUOTES, 'UTF-8') . '%</strong></div>'
-            );
+        if ($gallery->length > 0) {
+            $gallery->prepend($showPct
+                ? '<div class="bf-ribbon" aria-hidden="true"><span>' . $this->tag() . '</span><strong>-'
+                    . \htmlspecialchars(self::fmtPct($real), \ENT_QUOTES, 'UTF-8') . '%</strong></div>'
+                : '<div class="bf-ribbon bf-ribbon--label" aria-hidden="true"><span>' . $this->tag() . '</span><strong>'
+                    . \htmlspecialchars((string)$this->design()['short'], \ENT_QUOTES, 'UTF-8') . '</strong></div>');
         }
 
         return true;
@@ -822,9 +825,6 @@ class Bootstrap extends Bootstrapper
      */
     private function injectCartBadges($doc): void
     {
-        if ($this->noPct()) {
-            return;
-        }
         try {
             $scan = $this->scanCart(Frontend::getCart());
             if ($scan['deals'] === []) {
@@ -882,7 +882,7 @@ class Bootstrap extends Bootstrapper
                 }
                 $row->addClass('bf-mini-item');
                 $name = $row->find('td .col')->eq(2);
-                $html = '<span class="bf-mini-badge"><b>' . $this->tag() . '</b> -' . $info['pct'] . '%</span>';
+                $html = '<span class="bf-mini-badge"><b>' . $this->tag() . '</b> ' . $this->badgeText($info) . '</span>';
                 if ($name->length > 0) {
                     $name->append($html);
                 } else {
@@ -890,7 +890,7 @@ class Bootstrap extends Bootstrapper
                 }
             }
 
-            if ($total >= 0.01) {
+            if ($total >= 0.01 && !$this->noPct()) {
                 $loc = Preise::getLocalizedPriceString($total);
                 $box = $doc->find('.basket-summary .card-body')->eq(0);
                 if ($box->length > 0 && $box->find('.bf-cart-savings')->length < 1) {
@@ -959,8 +959,8 @@ class Bootstrap extends Bootstrapper
             return;
         }
         $badge = '<div class="bf-cart-badge"><span class="bf-cart-badge__tag">' . $this->tag() . '</span>'
-            . '<span class="bf-cart-badge__pct">-' . $info['pct'] . '%</span>';
-        if ($info['old'] > $info['unit']) {
+            . '<span class="bf-cart-badge__pct">' . $this->badgeText($info) . '</span>';
+        if ($info['old'] > $info['unit'] && !$this->noPct()) {
             $badge .= '<span class="bf-cart-badge__old">statt <del>'
                 . Preise::getLocalizedPriceString($info['old']) . '</del></span>'
                 . '<span class="bf-cart-badge__save">Du sparst <strong>'
@@ -977,13 +977,23 @@ class Bootstrap extends Bootstrapper
         $img = $row->find($imgSel)->eq(0);
         if ($img->length > 0) {
             $img->addClass('bf-cart-item__img')
-                ->prepend('<span class="bf-cart-item__ribbon">-' . $info['pct'] . '%</span>');
+                ->prepend('<span class="bf-cart-item__ribbon">' . $this->badgeText($info) . '</span>');
         }
     }
 
     /**
      * Preisangaben ohne 30-Tage-Tiefstpreis (PAngV § 11) ausblenden: Prozente, Streich- und UVP-Preise.
      */
+    /**
+     * @param array<string, mixed> $info
+     */
+    private function badgeText(array $info): string
+    {
+        return $this->noPct()
+            ? \htmlspecialchars((string)$this->design()['short'], \ENT_QUOTES, 'UTF-8')
+            : '-' . $info['pct'] . '%';
+    }
+
     private function noPct(): bool
     {
         return DiscountService::hidesPercents($this->getSettings());

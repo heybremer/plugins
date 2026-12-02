@@ -126,6 +126,8 @@ final class DiscountService
             'title'  => ['BLACK', 'FRIDAY'],
             'home'   => 'BLACK FRIDAY',
             'deal'   => 'BLACK FRIDAY DEAL',
+            'badge'  => 'Black-Friday-Superdeal',
+            'short'  => 'Superdeal',
             'icon'   => '',
             'slug'   => 'blackfriday',
             'page'   => [
@@ -146,6 +148,8 @@ final class DiscountService
             'title'  => ['ADVENTS', 'ANGEBOTE'],
             'home'   => 'ADVENTSANGEBOTE',
             'deal'   => 'ADVENTSANGEBOT',
+            'badge'  => 'Advent-Superangebot',
+            'short'  => 'Superangebot',
             'icon'   => '🎄',
             'slug'   => 'weihnachten',
             'page'   => [
@@ -166,6 +170,8 @@ final class DiscountService
             'title'  => ['WEIHNACHTS', 'SALE'],
             'home'   => 'WEIHNACHTS-SALE',
             'deal'   => 'WEIHNACHTS-DEAL',
+            'badge'  => 'Weihnachts-Superangebot',
+            'short'  => 'Superangebot',
             'icon'   => '🎁',
             'slug'   => 'weihnachten',
             'page'   => [
