@@ -291,7 +291,7 @@ class Bootstrap extends Bootstrapper
         $payload = [
             'sortMode' => (string)($settings['sortMode'] ?? 'newest'),
             'tabs' => $tabs,
-            'algo' => 'sales365-v4',
+            'algo' => 'sales365-v5',
         ];
         $json = \json_encode($payload, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES);
         return \hash('sha256', \is_string($json) ? $json : \serialize($payload));
@@ -584,9 +584,10 @@ class Bootstrap extends Bootstrapper
         $existsMarke = $family($existsMarke);
         $existsAufbauart = $family($existsAufbauart);
         $existsWomoSitz = $family($existsWomoSitz);
+        $womo = "(({$existsAufbauart} AND {$existsMarke}) OR {$existsWomoSitz} OR a.cName LIKE 'Wohnmobil%' OR a.cName LIKE '%Armlehn%')";
         $extraWhere = $segment === 'pkw'
-            ? " AND {$existsMarke} AND NOT ({$existsAufbauart}) "
-            : " AND (({$existsAufbauart} AND {$existsMarke}) OR {$existsWomoSitz} OR a.cName LIKE 'Wohnmobil%' OR a.cName LIKE '%Armlehn%') ";
+            ? " AND {$existsMarke} AND NOT {$womo} "
+            : " AND {$womo} ";
 
         $tryLangs = [$langID];
         if ($langID !== 1) {
