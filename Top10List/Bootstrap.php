@@ -291,7 +291,8 @@ class Bootstrap extends Bootstrapper
         $payload = [
             'sortMode' => (string)($settings['sortMode'] ?? 'newest'),
             'tabs' => $tabs,
-            'algo' => 'sales365-v5',
+            'algo' => 'sales-v6',
+            'salesDays' => $this->salesDays(),
         ];
         $json = \json_encode($payload, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES);
         return \hash('sha256', \is_string($json) ? $json : \serialize($payload));
@@ -519,8 +520,8 @@ class Bootstrap extends Bootstrapper
     }
 
     /**
-     * PKW: Fahrzeug-Marke gesetzt, keine Wohnmobil-Aufbauart (wie MarkeFiltre).
-     * Wohnmobil: Aufbauart + Fahrzeug-Marke (wie MarkeFiltre).
+     * PKW: Artikel (bzw. Vaterartikel) liegt unter der Hauptkategorie "PKW Sitzbezüge".
+     * Wohnmobil: unter "Wohnmobil Bezüge" oder "Aguti GIS LINER Sitze-Serie".
      *
      * @return array<int, array<string, mixed>>
      */
@@ -531,63 +532,19 @@ class Bootstrap extends Bootstrapper
             ? 'COALESCE(xk.nSales, 0) DESC, a.kArtikel DESC'
             : 'a.kArtikel DESC';
 
-        $existsMarke = "EXISTS (
+        $rootMatch = $segment === 'pkw'
+            ? "r_seg.cName LIKE 'PKW%'"
+            : "(r_seg.cName LIKE 'Wohnmobil%' OR r_seg.cName LIKE 'Aguti%')";
+        $extraWhere = " AND EXISTS (
             SELECT 1
-              FROM {FROM} am_her
-        INNER JOIN tmerkmalwert mw_her ON mw_her.kMerkmalWert = am_her.kMerkmalWert
-        INNER JOIN tmerkmal m_her ON m_her.kMerkmal = mw_her.kMerkmal
-        INNER JOIN tmerkmalsprache ms_her ON ms_her.kMerkmal = m_her.kMerkmal
-                                         AND ms_her.kSprache = :lid
-                                         AND (ms_her.cName = 'Fahrzeug-Marke' OR ms_her.cName = 'Fahrzeug Marke')
-        INNER JOIN tmerkmalwertsprache tmws_her ON tmws_her.kMerkmalWert = mw_her.kMerkmalWert
-                                               AND tmws_her.kSprache = :lid
-             WHERE {ART}
-               AND TRIM(tmws_her.cWert) <> ''
-               AND tmws_her.cWert NOT REGEXP '^[0-9]+$'
-        )";
-
-        $existsAufbauart = "EXISTS (
-            SELECT 1
-              FROM {FROM} am_typ
-        INNER JOIN tmerkmalwert mw_typ ON mw_typ.kMerkmalWert = am_typ.kMerkmalWert
-        INNER JOIN tmerkmal m_typ ON m_typ.kMerkmal = mw_typ.kMerkmal
-        INNER JOIN tmerkmalsprache ms_typ ON ms_typ.kMerkmal = m_typ.kMerkmal
-                                         AND ms_typ.kSprache = :lid
-                                         AND (ms_typ.cName = 'Wohnmobil-Aufbauart' OR ms_typ.cName = 'Wohnmobil Aufbauart' OR (ms_typ.cName LIKE '%Aufbauart%'))
-             WHERE {ART}
-        )";
-
-        $existsWomoSitz = "EXISTS (
-            SELECT 1
-              FROM {FROM} am_ws
-        INNER JOIN tmerkmalsprache ms_ws ON ms_ws.kMerkmal = am_ws.kMerkmal
-                                        AND ms_ws.kSprache = :lid
-                                        AND ms_ws.cName IN ('kompatible Sitze', 'kompatible Serien', 'Chassis')
-             WHERE {ART}
-        )";
-
-        // Merkmal am Artikel selbst oder an einer Variante; zwei EXISTS statt OR/IN, damit die Indizes greifen.
-        $family = static function (string $sql): string {
-            $alias = \preg_match('/\{FROM\} (am_\w+)/', $sql, $m) ? $m[1] : 'am';
-            $own = \str_replace(['{FROM}', '{ART}'], ['tartikelmerkmal', $alias . '.kArtikel = a.kArtikel'], $sql);
-            $child = \str_replace(
-                ['{FROM} ' . $alias, '{ART}'],
-                [
-                    'tartikel c_' . $alias . ' INNER JOIN tartikelmerkmal ' . $alias . ' ON ' . $alias . '.kArtikel = c_' . $alias . '.kArtikel',
-                    'c_' . $alias . '.kVaterArtikel = a.kArtikel',
-                ],
-                $sql
-            );
-
-            return '(' . $own . ' OR ' . $child . ')';
-        };
-        $existsMarke = $family($existsMarke);
-        $existsAufbauart = $family($existsAufbauart);
-        $existsWomoSitz = $family($existsWomoSitz);
-        $womo = "(({$existsAufbauart} AND {$existsMarke}) OR {$existsWomoSitz} OR a.cName LIKE 'Wohnmobil%' OR a.cName LIKE '%Armlehn%')";
-        $extraWhere = $segment === 'pkw'
-            ? " AND {$existsMarke} AND NOT {$womo} "
-            : " AND {$womo} ";
+              FROM tkategorieartikel ka_seg
+        INNER JOIN tkategorie c_seg ON c_seg.kKategorie = ka_seg.kKategorie
+        INNER JOIN tkategorie r_seg ON r_seg.nLevel = 1
+                                   AND r_seg.lft <= c_seg.lft
+                                   AND r_seg.rght >= c_seg.rght
+             WHERE ka_seg.kArtikel = COALESCE(NULLIF(a.kVaterArtikel, 0), a.kArtikel)
+               AND {$rootMatch}
+        ) ";
 
         $tryLangs = [$langID];
         if ($langID !== 1) {
@@ -669,8 +626,28 @@ class Bootstrap extends Bootstrapper
         }
     }
 
+    private function salesDays(): int
+    {
+        static $days = null;
+        if ($days === null) {
+            try {
+                $row = Shop::Container()->getDB()->getSingleObject(
+                    "SELECT cValue FROM twomosi_top10list_meta WHERE cKey = 'sales_days' LIMIT 1"
+                );
+                $days = (int)($row->cValue ?? 0);
+            } catch (\Throwable $e) {
+                $days = 0;
+            }
+            if ($days < 1 || $days > 3650) {
+                $days = 365;
+            }
+        }
+
+        return $days;
+    }
+
     /**
-     * Echte Verkäufe der letzten 12 Monate (Bestellpositionen ohne Storno); Varianten zählen für ihren Vaterartikel.
+     * Echte Verkäufe im eingestellten Zeitraum (Bestellpositionen ohne Storno); Varianten zählen für ihren Vaterartikel.
      *
      * @param array<string, mixed> $params
      * @return array<int, object>
@@ -700,7 +677,7 @@ class Bootstrap extends Bootstrapper
                   FROM twarenkorbpos wp
                   JOIN tbestellung b ON b.kWarenkorb = wp.kWarenkorb
                    AND b.cStatus <> '-1'
-                   AND b.dErstellt >= NOW() - INTERVAL 365 DAY
+                   AND b.dErstellt >= NOW() - INTERVAL " . $this->salesDays() . " DAY
                   JOIN tartikel pa ON pa.kArtikel = wp.kArtikel
                  WHERE wp.nPosTyp = 1
                  GROUP BY kDisp

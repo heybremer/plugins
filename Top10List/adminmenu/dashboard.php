@@ -194,6 +194,15 @@ $injectSelector = '';
 $refreshDom = 1;
 $refreshHour = 3;
 $tabs = t10DefaultTabs();
+$salesDays = 365;
+try {
+    $sd = $db->getSingleObject("SELECT cValue FROM twomosi_top10list_meta WHERE cKey = 'sales_days' LIMIT 1");
+    if ($sd !== null && (int)$sd->cValue > 0) {
+        $salesDays = (int)$sd->cValue;
+    }
+} catch (\Throwable $e) {
+    // ignore
+}
 try {
     $row = $db->getSingleObject("SELECT * FROM twomosi_top10list_settings LIMIT 1");
     if ($row !== null) {
@@ -230,6 +239,14 @@ if (Form::validateToken() && !empty($_POST['t10Save'])) {
         $injectSelector = trim((string)($_POST['cInjectSelector'] ?? ''));
         $refreshDom = (int)($_POST['nRefreshDom'] ?? 1);
         $refreshHour = (int)($_POST['nRefreshHour'] ?? 3);
+        $salesDays = (int)($_POST['salesDays'] ?? 365);
+        if (!in_array($salesDays, [30, 90, 180, 365, 730], true)) { $salesDays = 365; }
+        $db->executeQueryPrepared(
+            "INSERT INTO twomosi_top10list_meta (cKey, cValue)
+             VALUES ('sales_days', :v)
+             ON DUPLICATE KEY UPDATE cValue = VALUES(cValue)",
+            ['v' => (string)$salesDays]
+        );
         if ($refreshDom < 1 || $refreshDom > 28) { $refreshDom = 1; }
         if ($refreshHour < 0 || $refreshHour > 23) { $refreshHour = 3; }
         if (!in_array($injectMode, ['after_configurator', 'after_content', 'after_selector'], true)) {
@@ -440,7 +457,15 @@ for ($i = 0; $i < count($tabs); $i++) {
                     <option value="newest" <?php echo $sortMode === 'newest' ? 'selected' : ''; ?>>Varsayılan (ID'ye göre)</option>
                     <option value="best_sold" <?php echo $sortMode === 'best_sold' ? 'selected' : ''; ?>>En çok satılan ürün sayısına göre</option>
                 </select>
-                <small class="form-text text-muted">"En çok satılan" sıralaması txsellkauf tablosundaki satış sayısı toplamına göre hesaplanır.</small>
+                <small class="form-text text-muted">"En çok satılan" sıralaması, seçilen periyottaki gerçek siparişlerin (iptaller hariç) satış adedine göre hesaplanır; varyantlar ana ürüne toplanır.</small>
+            </div>
+            <div class="form-group">
+                <label>Satış periyodu</label>
+                <select class="form-control" name="salesDays">
+                    <?php foreach ([30 => 'Son 30 gün', 90 => 'Son 90 gün', 180 => 'Son 6 ay', 365 => 'Son 12 ay', 730 => 'Son 24 ay'] as $days => $lbl): ?>
+                        <option value="<?php echo $days; ?>" <?php echo $salesDays === $days ? 'selected' : ''; ?>><?php echo $lbl; ?></option>
+                    <?php endforeach; ?>
+                </select>
             </div>
             <div class="form-group">
                 <label>Enjeksiyon konumu</label>
