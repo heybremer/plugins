@@ -95,7 +95,7 @@
                 }
             });
             var badge = host.querySelector(':scope > .bf-serie-badge');
-            if (pct <= 0) {
+            if (pct <= 0 || window.BF_NOPCT) {
                 if (badge) {
                     badge.remove();
                 }
@@ -129,7 +129,7 @@
         var kicker = document.createElement('div');
         kicker.className = 'bf-fk-kicker';
         kicker.innerHTML = '<span class="bf-fk-kicker__tag">' + tag() + '</span>'
-            + (max > 0 ? '<span class="bf-fk-kicker__pct">bis zu -' + fmt(max) + '%</span>' : '');
+            + (max > 0 && !window.BF_NOPCT ? '<span class="bf-fk-kicker__pct">bis zu -' + fmt(max) + '%</span>' : '');
         banner.insertBefore(kicker, banner.firstChild);
     }
 

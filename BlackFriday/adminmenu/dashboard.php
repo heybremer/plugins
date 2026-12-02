@@ -62,7 +62,7 @@ if ($action !== '' && Form::validateToken()) {
                     'UPDATE ' . DiscountService::T_SETTINGS . ' SET
                         nActive = :a, dStart = :s, dEnd = :e,
                         nHeaderBar = :hb, nHomeBlock = :hm, nProductBlock = :pb, nTheme = :th,
-                        nCouponOnDeals = :cd, nCountdown = :cdn, cDesign = :dg,
+                        nCouponOnDeals = :cd, nCountdown = :cdn, nHidePct = :hp, cDesign = :dg,
                         cTopText = :tt, cHomeTitle = :ht, cHomeSub = :hs,
                         cButtonLabel = :bl, cButtonUrl = :bu, cInjectSelector = :is, dUpdated = NOW()',
                     [
@@ -75,6 +75,7 @@ if ($action !== '' && Form::validateToken()) {
                         'th' => !empty($_POST['nTheme']) ? 1 : 0,
                         'cd' => !empty($_POST['nCouponOnDeals']) ? 1 : 0,
                         'cdn' => !empty($_POST['nCountdown']) ? 1 : 0,
+                        'hp' => !empty($_POST['nHidePct']) ? 1 : 0,
                         'tt' => \mb_substr(\trim((string)($_POST['cTopText'] ?? '')), 0, 255),
                         'dg' => $design,
                         'ht' => $title,
@@ -466,7 +467,7 @@ $lastApply = $svc->getMeta('last_apply');
                     </div>
                 </div>
                 <div class="form-row mb-2">
-                    <?php foreach (['nHeaderBar' => ['headerBar', 'Header-Leiste'], 'nHomeBlock' => ['homeBlock', 'Startseiten-Bereich'], 'nProductBlock' => ['productBlock', 'Deal-Box auf Produktseite'], 'nTheme' => ['theme', 'Theme-Farben (Preise/Ribbons)'], 'nCountdown' => ['countdown', 'Countdown anzeigen'], 'nCouponOnDeals' => ['couponOnDeals', 'Aktionscoupons zusätzlich auf Deal-Artikel erlauben']] as $name => [$key, $label]) { ?>
+                    <?php foreach (['nHeaderBar' => ['headerBar', 'Header-Leiste'], 'nHomeBlock' => ['homeBlock', 'Startseiten-Bereich'], 'nProductBlock' => ['productBlock', 'Deal-Box auf Produktseite'], 'nTheme' => ['theme', 'Theme-Farben (Preise/Ribbons)'], 'nCountdown' => ['countdown', 'Countdown anzeigen'], 'nCouponOnDeals' => ['couponOnDeals', 'Aktionscoupons zusätzlich auf Deal-Artikel erlauben'], 'nHidePct' => ['hidePct', 'Ohne Rabatt-Badges, Prozente, Streich- und UVP-Preise (PAngV § 11, 30-Tage-Regel)']] as $name => [$key, $label]) { ?>
                         <div class="col-md-3">
                             <div class="custom-control custom-checkbox">
                                 <input type="checkbox" class="custom-control-input" id="bf<?= $name ?>" name="<?= $name ?>" value="1"<?= (int)$s[$key] === 1 ? ' checked' : '' ?>>

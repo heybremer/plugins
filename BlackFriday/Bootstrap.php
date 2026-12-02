@@ -113,6 +113,9 @@ class Bootstrap extends Bootstrapper
 
     private function render(JTLSmarty $smarty, $doc): void
     {
+        if ($this->noPct()) {
+            $this->stripPriceClaims($doc);
+        }
         $body = $doc->find('body')->eq(0);
         if ($body->length < 1) {
             // Varkombi-Wechsel lädt nur #result-wrapper per ?isAjax nach
@@ -137,7 +140,8 @@ class Bootstrap extends Bootstrapper
         $svc = $this->service();
         $this->assignBase($smarty);
 
-        $classes = 'bf-active bf-design-' . $this->design()['key'] . ((int)$s['theme'] === 1 ? ' bf-theme' : '');
+        $classes = 'bf-active bf-design-' . $this->design()['key'] . ((int)$s['theme'] === 1 ? ' bf-theme' : '')
+            . ($this->noPct() ? ' bf-no-pct' : '');
 
         $series = $svc->getMeta('series_json');
         if ($series === '') {
@@ -146,7 +150,8 @@ class Bootstrap extends Bootstrapper
         }
         $head = $doc->find('head')->eq(0);
         if ($head->length > 0) {
-            $head->append('<script>window.BF_SERIES=' . \str_replace('</', '<\/', $series) . ';window.BF_TAG=' . \json_encode($this->tag()) . ';</script>');
+            $head->append('<script>window.BF_SERIES=' . \str_replace('</', '<\/', $series) . ';window.BF_TAG=' . \json_encode($this->tag())
+                . ';window.BF_NOPCT=' . ($this->noPct() ? 'true' : 'false') . ';</script>');
         }
 
         if ((int)$s['headerBar'] === 1) {
@@ -216,7 +221,8 @@ class Bootstrap extends Bootstrapper
             'deal'        => $d['deal'],
             'max'         => self::fmtPct($max),
             'endIso'      => $endTs > 0 && (int)($s['countdown'] ?? 1) === 1 ? \date('c', $endTs) : '',
-            'topText'     => \str_replace('{max}', self::fmtPct($max), (string)$s['topText']),
+            'topText'     => $this->topText((string)$s['topText'], $max),
+            'noPct'       => $this->noPct(),
             'homeTitle'   => (string)$s['homeTitle'],
             'homeSub'     => (string)$s['homeSub'],
             'buttonLabel' => (string)$s['buttonLabel'],
@@ -342,7 +348,7 @@ class Bootstrap extends Bootstrapper
             $info->prepend($html);
         }
         $gallery = $doc->find('#gallery_wrapper')->eq(0);
-        if ($gallery->length > 0) {
+        if ($gallery->length > 0 && !$this->noPct()) {
             $gallery->prepend(
                 '<div class="bf-ribbon" aria-hidden="true"><span>' . $this->tag() . '</span><strong>-'
                 . \htmlspecialchars(self::fmtPct($real), \ENT_QUOTES, 'UTF-8') . '%</strong></div>'
@@ -808,6 +814,9 @@ class Bootstrap extends Bootstrapper
      */
     private function injectCartBadges($doc): void
     {
+        if ($this->noPct()) {
+            return;
+        }
         try {
             $scan = $this->scanCart(Frontend::getCart());
             if ($scan['deals'] === []) {
@@ -962,6 +971,36 @@ class Bootstrap extends Bootstrapper
             $img->addClass('bf-cart-item__img')
                 ->prepend('<span class="bf-cart-item__ribbon">-' . $info['pct'] . '%</span>');
         }
+    }
+
+    /**
+     * Preisangaben ohne 30-Tage-Tiefstpreis (PAngV § 11) ausblenden: Prozente, Streich- und UVP-Preise.
+     */
+    private function noPct(): bool
+    {
+        return (int)($this->getSettings()['hidePct'] ?? 0) === 1;
+    }
+
+    private function stripPriceClaims($doc): void
+    {
+        try {
+            $doc->find(
+                '.price-note .old-price-dynamic, .price-note .discount-dynamic, .price-note .suggested-price, '
+                . '.price-note .yousave, .price-note .instead-of, .price_wrapper .instead-of'
+            )->remove();
+        } catch (\Throwable $e) {
+            \error_log('[BlackFriday] strip prices: ' . $e->getMessage());
+        }
+    }
+
+    private function topText(string $text, float $max): string
+    {
+        if (!$this->noPct()) {
+            return \str_replace('{max}', self::fmtPct($max), $text);
+        }
+        $text = \trim((string)\preg_replace('~\s*(bis zu\s*)?-?\{max\}\s*%\s*~iu', ' ', $text));
+
+        return $text !== '' ? \mb_strtoupper(\mb_substr($text, 0, 1)) . \mb_substr($text, 1) : '';
     }
 
     private function service(): DiscountService

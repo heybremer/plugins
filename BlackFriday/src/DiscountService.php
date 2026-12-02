@@ -191,7 +191,7 @@ final class DiscountService
     public function getSettings(): array
     {
         $row = $this->db->getSingleObject('SELECT * FROM ' . self::T_SETTINGS . ' ORDER BY kID ASC LIMIT 1');
-        foreach (['nCouponOnDeals' => 0, 'nCountdown' => 1] as $col => $default) {
+        foreach (['nCouponOnDeals' => 0, 'nCountdown' => 1, 'nHidePct' => 0] as $col => $default) {
             if ($row !== null && !\property_exists($row, $col)) {
                 try {
                     $this->db->executeQuery(
@@ -235,6 +235,7 @@ final class DiscountService
             'theme'          => (int)($row->nTheme ?? 1),
             'couponOnDeals'  => (int)($row->nCouponOnDeals ?? 0),
             'countdown'      => (int)($row->nCountdown ?? 1),
+            'hidePct'        => (int)($row->nHidePct ?? 0),
             'topText'        => (string)($row->cTopText ?? ''),
             'homeTitle'      => (string)($row->cHomeTitle ?? ''),
             'homeSub'        => (string)($row->cHomeSub ?? ''),

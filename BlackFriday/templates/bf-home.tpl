@@ -4,7 +4,7 @@
         <div class="bf-home__hero">
             <p class="bf-home__kicker">Nur für kurze Zeit</p>
             <h2 class="bf-home__title"><span>{$bf.homeTitle|escape:'html'}</span></h2>
-            {if $bf.max !== '0'}
+            {if $bf.max !== '0' && !$bf.noPct}
                 <p class="bf-home__max">bis zu <strong>-{$bf.max}%</strong></p>
             {/if}
             {if $bf.homeSub !== ''}<p class="bf-home__sub">{$bf.homeSub|escape:'html'}</p>{/if}
@@ -25,7 +25,7 @@
                 <div class="bf-home__grid">
                     {foreach $g.items as $c}
                         <a class="bf-cat" href="{$c.url|escape:'html'}">
-                            <span class="bf-cat__badge">-{$c.pct}%</span>
+                            {if !$bf.noPct}<span class="bf-cat__badge">-{$c.pct}%</span>{/if}
                             {if $c.img !== ''}
                                 <img class="bf-cat__img" src="{$c.img|escape:'html'}" alt="" loading="lazy" width="240" height="160">
                             {else}

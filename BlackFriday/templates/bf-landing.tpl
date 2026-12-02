@@ -4,7 +4,7 @@
         <div class="bf-landing__hero-inner">
             <p class="bf-landing__kicker"><span>Nur für kurze Zeit</span></p>
             <h1 class="bf-landing__title">{$bf.titleA|escape:'html'} <span>{$bf.titleB|escape:'html'}</span></h1>
-            {if $bf.max !== '0'}
+            {if $bf.max !== '0' && !$bf.noPct}
                 <p class="bf-landing__max">bis zu <strong>-{$bf.max}%</strong> auf ausgewählte Sitzbezüge</p>
             {/if}
             {if $bf.homeSub !== ''}<p class="bf-landing__sub">{$bf.homeSub|escape:'html'}</p>{/if}
@@ -48,7 +48,7 @@
                     <div class="bf-home__grid">
                         {foreach $g.items as $c}
                             <a class="bf-cat" href="{$c.url|escape:'html'}">
-                                <span class="bf-cat__badge">-{$c.pct}%</span>
+                                {if !$bf.noPct}<span class="bf-cat__badge">-{$c.pct}%</span>{/if}
                                 {if $c.img !== ''}
                                     <img class="bf-cat__img" src="{$c.img|escape:'html'}" alt="" loading="lazy" width="240" height="160">
                                 {else}

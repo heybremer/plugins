@@ -1,16 +1,16 @@
 <div id="bf-product-deal" class="bf-deal">
     <div class="bf-deal__head">
         <span class="bf-deal__tag">{$bf.deal|escape:'html'}</span>
-        <span class="bf-deal__pct">-{$bfDeal.pct}%</span>
+        {if !$bf.noPct}<span class="bf-deal__pct">-{$bfDeal.pct}%</span>{/if}
     </div>
     <div class="bf-deal__prices">
         <span class="bf-deal__new">{$bfDeal.new}</span>
-        {if $bfDeal.old !== ''}<del class="bf-deal__old">{$bfDeal.old}</del>{/if}
+        {if $bfDeal.old !== '' && !$bf.noPct}<del class="bf-deal__old">{$bfDeal.old}</del>{/if}
     </div>
     {if $bfDeal.preview}
         <p class="bf-deal__preview">VORSCHAU – Aktion ist nicht gestartet, Preise sind simuliert und gelten nicht im Warenkorb.</p>
     {/if}
-    {if $bfDeal.save !== ''}
+    {if $bfDeal.save !== '' && !$bf.noPct}
         <p class="bf-deal__save">Du sparst <strong>{$bfDeal.save}</strong></p>
     {/if}
     {if $bf.endIso !== ''}
