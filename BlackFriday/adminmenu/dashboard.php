@@ -492,7 +492,7 @@ $lastApply = $svc->getMeta('last_apply');
                     <select class="form-control" id="bfHidePct" name="nHidePct">
                         <?php foreach ([
                             DiscountService::PCT_SHOW  => 'Normal: Rabatt-Badges, Prozente, Streich- und UVP-Preise anzeigen',
-                            DiscountService::PCT_HIDE  => 'Ausblenden: keine Badges, Prozente, Streich- und UVP-Preise',
+                            DiscountService::PCT_HIDE  => 'Ausblenden: keine Badges, Prozente und Streichpreise (UVP des Herstellers bleibt sichtbar)',
                             DiscountService::PCT_LOW30 => '30-Tage-Tiefstpreis: Prozent nur gegenüber dem niedrigsten Preis der 30 Tage vor Aktionsbeginn',
                         ] as $val => $lbl) { ?>
                             <option value="<?= $val ?>"<?= (int)$s['hidePct'] === $val ? ' selected' : '' ?>><?= bf_h($lbl) ?></option>

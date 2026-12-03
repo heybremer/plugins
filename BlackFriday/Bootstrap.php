@@ -996,7 +996,7 @@ class Bootstrap extends Bootstrapper
     }
 
     /**
-     * Preisangaben ohne 30-Tage-Tiefstpreis (PAngV § 11) ausblenden: Prozente, Streich- und UVP-Preise.
+     * Preisangaben ohne 30-Tage-Tiefstpreis (PAngV § 11) ausblenden: Prozente und Streichpreise; die UVP des Herstellers bleibt sichtbar.
      */
     /**
      * @param array<string, mixed> $info
@@ -1037,7 +1037,7 @@ class Bootstrap extends Bootstrapper
     {
         try {
             $doc->find(
-                '.price-note .old-price-dynamic, .price-note .discount-dynamic, .price-note .suggested-price, '
+                '.price-note .old-price-dynamic, .price-note .discount-dynamic, '
                 . '.price-note .yousave, .price-note .instead-of, .price_wrapper .instead-of'
             )->remove();
         } catch (\Throwable $e) {
