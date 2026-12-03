@@ -100,7 +100,7 @@ final class PriceHistory
      */
     public function html(array $series, float $current): string
     {
-        if ($series === []) {
+        if (\count($series) < 2) {
             return '';
         }
         $e     = static fn(string $s): string => \htmlspecialchars($s, \ENT_QUOTES, 'UTF-8');
@@ -121,9 +121,7 @@ final class PriceHistory
         foreach (\array_reverse($series, true) as $day => $price) {
             $list .= '<li><time datetime="' . $e($day) . '">' . $e($date($day)) . '</time><span>' . $e($money($price)) . '</span></li>';
         }
-        $note = \count($series) > 1
-            ? 'Preisänderungen seit ' . $date($days[0])
-            : 'Unveränderter Preis seit ' . $date($days[0]);
+        $note = 'Preisänderungen seit ' . $date($days[0]);
 
         return '<details class="bf-ph"><summary class="bf-ph__toggle">'
             . '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -164,6 +162,7 @@ final class PriceHistory
         $x   = static fn(string $d): float => $l + ((int)\strtotime($d) - $t0) / ($t1 - $t0) * ($w - $l - $r);
         $y   = static fn(float $v): float => $t + ($max - $v) / ($max - $min) * ($h - $t - $b);
         $f   = static fn(float $n): string => \number_format($n, 1, '.', '');
+        $money = static fn(float $v): string => \htmlspecialchars(\html_entity_decode(Preise::getLocalizedPriceString($v), \ENT_QUOTES | \ENT_HTML5, 'UTF-8'), \ENT_QUOTES, 'UTF-8');
 
         $path = '';
         $dots = '';
@@ -172,13 +171,13 @@ final class PriceHistory
             $px = $x($day);
             $py = $y($price);
             $path .= $prev === null ? 'M' . $f($px) . ' ' . $f($py) : ' H' . $f($px) . ' V' . $f($py);
-            $dots .= '<circle cx="' . $f($px) . '" cy="' . $f($py) . '" r="3.5"/>';
+            $dots .= '<circle cx="' . $f($px) . '" cy="' . $f($py) . '" r="4"><title>'
+                . \date('d.m.Y', (int)\strtotime($day)) . ': ' . $money($price) . '</title></circle>';
             $prev  = $py;
         }
         $end   = $w - $r;
         $path .= ' H' . $f($end);
         $area  = $path . ' V' . $f($h - $b) . ' H' . $f($l) . ' Z';
-        $money = static fn(float $v): string => \htmlspecialchars(\html_entity_decode(Preise::getLocalizedPriceString($v), \ENT_QUOTES | \ENT_HTML5, 'UTF-8'), \ENT_QUOTES, 'UTF-8');
         $hi    = $max - $pad;
         $lo    = \min($values);
 
@@ -209,7 +208,7 @@ final class PriceHistory
         . '.bf-ph__grid{stroke:#e5e7eb;stroke-dasharray:3 3}'
         . '.bf-ph__area{fill:rgba(20,117,77,.08)}'
         . '.bf-ph__line{fill:none;stroke:#14754d;stroke-width:2.5;stroke-linejoin:round}'
-        . '.bf-ph__dots circle{fill:#fff;stroke:#14754d;stroke-width:2}'
+        . '.bf-ph__dots circle{fill:#fff;stroke:#14754d;stroke-width:2}.bf-ph__dots circle:hover{fill:#14754d;cursor:pointer}'
         . '.bf-ph__list{list-style:none;margin:8px 0 0;padding:0;max-height:150px;overflow-y:auto;border-top:1px solid #f0f1f4}'
         . '.bf-ph__list li{display:flex;justify-content:space-between;padding:6px 2px;border-bottom:1px solid #f0f1f4}'
         . '.bf-ph__list time{color:#6b7280}'
