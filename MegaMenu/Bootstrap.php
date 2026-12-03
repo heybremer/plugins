@@ -20,6 +20,8 @@ class Bootstrap extends Bootstrapper
     private const ASSET_JS  = 'plugins/MegaMenu/templates/js/megamenu.js';
     private const CACHE_TTL = 3600;
     private const MAX_TILES = 40;
+    /** Kategorieseiten, deren Unterkategorie-Raster wie die Menü-Kacheln dargestellt wird. */
+    private const PAGE_GRID_SLUGS = ['Fahrer-Beifahrer-Set-11', 'Fahrer-Beifahrer-Set-11_1'];
 
     /** @var array<string, string>|null */
     private ?array $serieImages = null;
@@ -160,6 +162,41 @@ class Bootstrap extends Bootstrapper
                 ? '<img src="' . \htmlspecialchars($panels['thumb_' . $id], \ENT_QUOTES, 'UTF-8') . '" alt="" loading="lazy" decoding="async">'
                 : '<span class="mm-m-thumb__mono">' . \htmlspecialchars(\mb_strtoupper(\mb_substr($byURL[$href]->getName(), 0, 1)), \ENT_QUOTES, 'UTF-8') . '</span>';
             $a->prepend('<span class="mm-m-thumb" aria-hidden="true">' . $inner . '</span>');
+        }
+
+        $this->renderPageGrid($doc, $byID, $rules);
+    }
+
+    /**
+     * @param array<int, MenuItem> $roots
+     * @param list<array{lft:int,rght:int,pct:float,sub:int,id:int}> $rules
+     */
+    private function renderPageGrid($doc, array $roots, array $rules): void
+    {
+        $grid = $doc->find('.content-cats-small');
+        if ($grid->length < 1) {
+            return;
+        }
+        $slug = \basename(\rtrim((string)\parse_url((string)$doc->find('link[rel="canonical"]')->attr('href'), \PHP_URL_PATH), '/'));
+        if (!\in_array($slug, self::PAGE_GRID_SLUGS, true)) {
+            return;
+        }
+        $stack = \array_values($roots);
+        while ($stack !== []) {
+            $item = \array_pop($stack);
+            if (!$item instanceof MenuItem) {
+                continue;
+            }
+            if (\basename(\rtrim((string)\parse_url($item->getURL(), \PHP_URL_PATH), '/')) === $slug) {
+                $tiles = $this->tilesHtml($item->getChildren(), $rules, \PHP_INT_MAX);
+                if ($tiles !== '') {
+                    $grid->eq(0)->replaceWith('<div class="mm-catgrid">' . $tiles . '</div>');
+                }
+                return;
+            }
+            foreach ($item->getChildren() as $child) {
+                $stack[] = $child;
+            }
         }
     }
 
@@ -313,6 +350,20 @@ class Bootstrap extends Bootstrapper
      */
     private function paneHtml(string $title, string $url, array $items, array $rules, int $idx, bool $active): string
     {
+        $e = static fn(string $s): string => \htmlspecialchars($s, \ENT_QUOTES, 'UTF-8');
+
+        return '<section class="mm-pane' . ($active ? ' is-active' : '') . '" data-mm-pane="' . $idx . '">'
+            . '<header class="mm-pane__head"><span class="mm-pane__title">' . $e($title) . '</span>'
+            . '<a class="mm-pane__all" href="' . $e($url) . '">Alle anzeigen <span aria-hidden="true">→</span></a></header>'
+            . '<div class="mm-grid">' . $this->tilesHtml($items, $rules, self::MAX_TILES) . '</div></section>';
+    }
+
+    /**
+     * @param MenuItem[] $items
+     * @param list<array{lft:int,rght:int,pct:float,sub:int,id:int}> $rules
+     */
+    private function tilesHtml(array $items, array $rules, int $max): string
+    {
         $e     = static fn(string $s): string => \htmlspecialchars($s, \ENT_QUOTES, 'UTF-8');
         $tiles = '';
         $n     = 0;
@@ -320,7 +371,7 @@ class Bootstrap extends Bootstrapper
             if (!$item instanceof MenuItem) {
                 continue;
             }
-            if (++$n > self::MAX_TILES) {
+            if (++$n > $max) {
                 break;
             }
             $name  = $item->getName();
@@ -337,10 +388,7 @@ class Bootstrap extends Bootstrapper
                 . '</a>';
         }
 
-        return '<section class="mm-pane' . ($active ? ' is-active' : '') . '" data-mm-pane="' . $idx . '">'
-            . '<header class="mm-pane__head"><span class="mm-pane__title">' . $e($title) . '</span>'
-            . '<a class="mm-pane__all" href="' . $e($url) . '">Alle anzeigen <span aria-hidden="true">→</span></a></header>'
-            . '<div class="mm-grid">' . $tiles . '</div></section>';
+        return $tiles;
     }
 
     /**

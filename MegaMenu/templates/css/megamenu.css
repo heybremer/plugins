@@ -387,3 +387,64 @@
     .mm-promo { display: none; }
   }
 }
+
+/* Unterkategorie-Raster auf Kategorieseiten im Stil der Menü-Kacheln */
+.mm-catgrid {
+  --mm-accent: var(--primary, #f8bf00);
+  --mm-ink: #16181d;
+  --mm-line: #e9eaee;
+  --mm-soft: #f6f7f9;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0 0 2rem;
+}
+.mm-catgrid .mm-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--mm-line);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+  color: var(--mm-ink);
+  text-decoration: none !important;
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+.mm-catgrid .mm-tile:hover, .mm-catgrid .mm-tile:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--mm-accent);
+  box-shadow: 0 10px 22px -12px rgba(16, 24, 40, .35);
+  outline: none;
+}
+.mm-catgrid .mm-tile__img {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+  background: var(--mm-soft);
+}
+.mm-catgrid .mm-tile__img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+.mm-catgrid .mm-tile__mono { font-size: 20px; font-weight: 800; letter-spacing: .02em; opacity: .78; }
+.mm-catgrid .mm-tile__name { padding: 8px 8px 10px; font-size: 14px; font-weight: 700; line-height: 1.25; text-align: center; }
+.mm-catgrid .mm-tile__deal {
+  position: absolute;
+  top: 6px; left: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 6px 4px;
+  border-radius: 7px;
+  background: var(--bf-black, #111);
+  border: 1.5px solid var(--bf-yellow, #ffd400);
+  color: var(--bf-yellow, #ffd400);
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+}
+.mm-catgrid .mm-tile__deal small { font-size: 7px; letter-spacing: .06em; color: #fff; margin-bottom: 2px; }
+@media (min-width: 992px) {
+  .mm-catgrid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+}
