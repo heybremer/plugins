@@ -21,6 +21,7 @@ use JTL\Shop;
 use JTL\Smarty\JTLSmarty;
 
 require_once __DIR__ . '/src/DiscountService.php';
+require_once __DIR__ . '/src/ShoppingFeed.php';
 
 class Bootstrap extends Bootstrapper
 {
@@ -50,6 +51,19 @@ class Bootstrap extends Bootstrapper
                 $this->service()->reapplyProduct((int)($args['productID'] ?? 0));
             } catch (\Throwable $e) {
                 \error_log('[BlackFriday] sync: ' . $e->getMessage());
+            }
+        });
+        $feed = null;
+        $dispatcher->hookInto(\HOOK_ARTIKEL_CLASS_FUELLEARTIKEL, static function (array $args) use (&$feed): void {
+            $product = $args['oArtikel'] ?? null;
+            if (!\is_a($product, ShoppingFeed::PRODUCT_CLASS)) {
+                return;
+            }
+            try {
+                $feed ??= new ShoppingFeed(Shop::Container()->getDB());
+                $feed->apply($product);
+            } catch (\Throwable $e) {
+                \error_log('[BlackFriday] shopping feed: ' . $e->getMessage());
             }
         });
         if ($this->isBackendRequest()) {
