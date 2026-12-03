@@ -20,6 +20,8 @@ class Bootstrap extends Bootstrapper
     private const ASSET_JS  = 'plugins/MegaMenu/templates/js/megamenu.js';
     private const CACHE_TTL = 3600;
     private const MAX_TILES = 40;
+    /** Unterkategorien dieser Seiten zeigen im Menü dieselben Kategoriebilder wie die Kategorieseite. */
+    private const NATIVE_IMAGE_PARENTS = ['Fahrer-Beifahrer-Set-11', 'Fahrer-Beifahrer-Set-11_1'];
 
     /** @var array<string, string>|null */
     private ?array $serieImages = null;
@@ -29,6 +31,9 @@ class Bootstrap extends Bootstrapper
 
     /** @var array<int, string> automatisch ermittelte Bilder (Vorschau im Dashboard) */
     private array $autoImages = [];
+
+    /** @var array<int, true> */
+    private array $nativeParents = [];
 
     private static bool $adminMenuEnsured = false;
 
@@ -88,10 +93,11 @@ class Bootstrap extends Bootstrapper
         if ($byID === []) {
             return;
         }
-        $rules           = $this->discountRules();
-        $this->overrides = (new ImageStore(Shop::Container()->getDB()))->all();
-        $cacheKey        = 'mm_panels_' . \filemtime(__FILE__) . '_' . $langID . '_' . $cgID . '_'
-            . \md5((string)\json_encode([$rules, $this->overrides, $this->deal]));
+        $rules               = $this->discountRules();
+        $this->overrides     = (new ImageStore(Shop::Container()->getDB()))->all();
+        $this->nativeParents = $this->findNativeParents($byID);
+        $cacheKey            = 'mm_panels_' . \filemtime(__FILE__) . '_' . $langID . '_' . $cgID . '_'
+            . \md5((string)\json_encode([$rules, $this->overrides, $this->deal, $this->nativeParents]));
         $cache    = null;
         $panels   = null;
         try {
@@ -369,7 +375,13 @@ class Bootstrap extends Bootstrapper
      */
     private function categoryImage(MenuItem $item, string $size = Image::SIZE_SM, string $ctx = 'd'): string
     {
-        $id   = $item->getID();
+        $id = $item->getID();
+        if (isset($this->nativeParents[$item->getParentID()])) {
+            $native = $this->autoImage($item, $size);
+            if ($native !== '') {
+                return $native;
+            }
+        }
         $over = $this->overrides[$id] ?? null;
         if ($over !== null) {
             $pick = $ctx === 'm' ? ($over['m'] !== '' ? $over['m'] : $over['d']) : $over['d'];
@@ -383,6 +395,32 @@ class Bootstrap extends Bootstrapper
         }
 
         return $auto;
+    }
+
+    /**
+     * @param array<int, MenuItem> $roots
+     * @return array<int, true>
+     */
+    private function findNativeParents(array $roots): array
+    {
+        $found = [];
+        $stack = \array_values($roots);
+        while ($stack !== []) {
+            $item = \array_pop($stack);
+            if (!$item instanceof MenuItem) {
+                continue;
+            }
+            $slug = \basename(\rtrim((string)\parse_url($item->getURL(), \PHP_URL_PATH), '/'));
+            if (\in_array($slug, self::NATIVE_IMAGE_PARENTS, true)) {
+                $found[$item->getID()] = true;
+            }
+            foreach ($item->getChildren() as $child) {
+                $stack[] = $child;
+            }
+        }
+        \ksort($found);
+
+        return $found;
     }
 
     private function autoImage(MenuItem $item, string $size): string
