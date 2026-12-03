@@ -7,6 +7,9 @@
         <span class="bf-deal__new">{$bfDeal.new}</span>
         {if $bfDeal.old !== '' && $bfDeal.showPct && $bfDeal.refLabel === ''}<del class="bf-deal__old">{$bfDeal.old}</del>{/if}
     </div>
+    {if $bfDeal.uvp !== ''}
+        <p class="bf-deal__uvp">UVP des Herstellers: <span>{$bfDeal.uvp}</span></p>
+    {/if}
     {if $bfDeal.showPct && $bfDeal.refLabel !== ''}
         <p class="bf-deal__ref">{$bfDeal.refLabel|escape:'html'}: {$bfDeal.old}</p>
     {/if}

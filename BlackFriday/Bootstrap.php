@@ -22,6 +22,7 @@ use JTL\Smarty\JTLSmarty;
 
 require_once __DIR__ . '/src/DiscountService.php';
 require_once __DIR__ . '/src/ShoppingFeed.php';
+require_once __DIR__ . '/src/PriceHistory.php';
 
 class Bootstrap extends Bootstrapper
 {
@@ -110,6 +111,17 @@ class Bootstrap extends Bootstrapper
                 if (!\in_array($url, $args[$key], true)) {
                     $args[$key][] = $url;
                 }
+            }
+        });
+
+        $dispatcher->hookInto(\HOOK_SMARTY_OUTPUTFILTER, function (array &$args): void {
+            if (!isset($args['smarty'], $args['document']) || Shop::getPageType() !== \PAGE_ARTIKEL) {
+                return;
+            }
+            try {
+                $this->injectPriceHistory($args['smarty'], $args['document']);
+            } catch (\Throwable $e) {
+                \error_log('[BlackFriday] price history: ' . $e->getMessage());
             }
         });
 
@@ -342,6 +354,10 @@ class Bootstrap extends Bootstrapper
             $oldLoc   = (string)($product->Preise->alterVKLocalized[$net] ?? '');
             $newLoc   = (string)($product->Preise->cVKLocalized[$net] ?? '');
         }
+        $uvpValue = (float)($product->fUVP ?? 0);
+        $uvp      = $net === 0 && $uvpValue > $newPrice && (string)(Shop::getSettingValue(\CONF_ARTIKELDETAILS, 'artikeldetails_uvp_anzeigen') ?? 'N') === 'Y'
+            ? Preise::getLocalizedPriceString($uvpValue)
+            : '';
         $showPct  = !$this->noPct();
         $refLabel = '';
         if ((int)($this->getSettings()['hidePct'] ?? 0) === DiscountService::PCT_LOW30) {
@@ -356,10 +372,14 @@ class Bootstrap extends Bootstrapper
             'new'     => $newLoc,
             'save'    => $oldPrice > $newPrice ? Preise::getLocalizedPriceString($oldPrice - $newPrice) : '',
             'preview' => $simulate,
+            'uvp'     => $uvp,
         ]);
         $html = $this->fetchTpl($smarty, 'bf-product.tpl');
         if ($html === '') {
             return false;
+        }
+        if ($uvp !== '') {
+            $doc->find('.price-note .suggested-price')->remove();
         }
         $anchor = $doc->find('#product-offer .product-headline')->eq(0);
         if ($anchor->length > 0) {
@@ -1006,6 +1026,50 @@ class Bootstrap extends Bootstrapper
         return $this->noPct()
             ? \htmlspecialchars((string)$this->design()['short'], \ENT_QUOTES, 'UTF-8')
             : '-' . $info['pct'] . '%';
+    }
+
+    private function injectPriceHistory(JTLSmarty $smarty, $doc): void
+    {
+        if ($doc->find('.bf-ph')->length > 0) {
+            return;
+        }
+        $product = $smarty->getTemplateVars('Artikel');
+        if (!\is_object($product) || !isset($product->Preise) || !\is_object($product->Preise) || (int)($product->kArtikel ?? 0) < 1) {
+            return;
+        }
+        $svc = $this->service();
+        if ($svc->getMeta(PriceHistory::META_KEY) === '0') {
+            return;
+        }
+        $anchor = $doc->find('#product-offer .price-note')->eq(0);
+        if ($anchor->length < 1) {
+            $anchor = $doc->find('.price-note')->eq(0);
+        }
+        if ($anchor->length < 1) {
+            return;
+        }
+        $net     = (int)$smarty->getTemplateVars('NettoPreise') === 1 ? 1 : 0;
+        $current = (float)($product->Preise->fVK[$net] ?? 0);
+        if ($current <= 0) {
+            return;
+        }
+        $cg    = (int)Frontend::getCustomerGroup()->getID();
+        $id    = (int)$product->kArtikel;
+        $since = '';
+        if ($this->isRunning() && (float)($product->Preise->rabatt ?? 0) > 0) {
+            $parent = (int)($product->kVaterArtikel ?? 0) > 0 ? (int)$product->kVaterArtikel : $id;
+            if ($svc->discountForProduct($parent, $cg) > 0) {
+                $since = (string)$this->getSettings()['start'];
+            }
+        }
+        $history = new PriceHistory(Shop::Container()->getDB());
+        $html    = $history->html(
+            $history->series($id, $cg, $current, (float)($product->fMwSt ?? 0), $net === 1, $since),
+            $current
+        );
+        if ($html !== '') {
+            $anchor->after($html);
+        }
     }
 
     private function noPct(): bool

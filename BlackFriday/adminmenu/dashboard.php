@@ -5,10 +5,12 @@ declare(strict_types=1);
 use JTL\Helpers\Form;
 use JTL\Shop;
 use Plugin\BlackFriday\DiscountService;
+use Plugin\BlackFriday\PriceHistory;
 use Plugin\BlackFriday\ShoppingFeed;
 
 require_once \dirname(__DIR__) . '/src/DiscountService.php';
 require_once \dirname(__DIR__) . '/src/ShoppingFeed.php';
+require_once \dirname(__DIR__) . '/src/PriceHistory.php';
 
 if (!function_exists('bf_h')) {
     function bf_h(string $s): string
@@ -100,6 +102,7 @@ if ($action !== '' && Form::validateToken()) {
                     ]
                 );
                 $svc->setMeta(ShoppingFeed::META_KEY, !empty($_POST['nGsDates']) ? '1' : '0');
+                $svc->setMeta(PriceHistory::META_KEY, !empty($_POST['nPriceHistory']) ? '1' : '0');
                 $svc->syncLandingMeta($design);
                 $r     = $svc->applyAll();
                 $msg[] = 'Einstellungen gespeichert. Rabatt aktiv für ' . $r['target'] . ' Artikel/Kundengruppen-Kombinationen.';
@@ -166,6 +169,7 @@ if ($action !== '' && Form::validateToken()) {
 
 $s       = $svc->getSettings();
 $s['gsDates'] = $svc->getMeta(ShoppingFeed::META_KEY) === '0' ? 0 : 1;
+$s['priceHistory'] = $svc->getMeta(PriceHistory::META_KEY) === '0' ? 0 : 1;
 $running = DiscountService::isRunning($s);
 $rules   = $svc->getRules();
 
@@ -471,7 +475,7 @@ $lastApply = $svc->getMeta('last_apply');
                     </div>
                 </div>
                 <div class="form-row mb-2">
-                    <?php foreach (['nHeaderBar' => ['headerBar', 'Header-Leiste'], 'nHomeBlock' => ['homeBlock', 'Startseiten-Bereich'], 'nProductBlock' => ['productBlock', 'Deal-Box auf Produktseite'], 'nTheme' => ['theme', 'Theme-Farben (Preise/Ribbons)'], 'nCountdown' => ['countdown', 'Countdown anzeigen'], 'nCouponOnDeals' => ['couponOnDeals', 'Aktionscoupons zusätzlich auf Deal-Artikel erlauben'], 'nGsDates' => ['gsDates', 'Google Shopping: Aktionszeitraum als sale_price_effective_date exportieren']] as $name => [$key, $label]) { ?>
+                    <?php foreach (['nHeaderBar' => ['headerBar', 'Header-Leiste'], 'nHomeBlock' => ['homeBlock', 'Startseiten-Bereich'], 'nProductBlock' => ['productBlock', 'Deal-Box auf Produktseite'], 'nTheme' => ['theme', 'Theme-Farben (Preise/Ribbons)'], 'nCountdown' => ['countdown', 'Countdown anzeigen'], 'nCouponOnDeals' => ['couponOnDeals', 'Aktionscoupons zusätzlich auf Deal-Artikel erlauben'], 'nGsDates' => ['gsDates', 'Google Shopping: Aktionszeitraum als sale_price_effective_date exportieren'], 'nPriceHistory' => ['priceHistory', 'Preisverlauf unter dem Produktpreis anzeigen']] as $name => [$key, $label]) { ?>
                         <div class="col-md-3">
                             <div class="custom-control custom-checkbox">
                                 <input type="checkbox" class="custom-control-input" id="bf<?= $name ?>" name="<?= $name ?>" value="1"<?= (int)$s[$key] === 1 ? ' checked' : '' ?>>

@@ -319,6 +319,12 @@
     color: #d4d4d4;
 }
 .bf-deal__save strong { color: var(--bf-yellow); }
+.bf-deal__uvp {
+    margin: 4px 0 0;
+    color: #d4d4d4;
+    font-size: .95em;
+}
+.bf-deal__uvp span { font-weight: 700; color: var(--bf-white); }
 .bf-deal__ref {
     margin: 4px 0 0;
     color: #d4d4d4;
@@ -922,7 +928,8 @@ body.bf-design-advent .bf-cat__sub,
 body.bf-design-advent .bf-deal__old { color: #b9cfc1; }
 body.bf-design-advent .bf-home__sub,
 body.bf-design-advent .bf-landing__sub,
-body.bf-design-advent .bf-deal__save { color: #dfe9e2; }
+body.bf-design-advent .bf-deal__save,
+body.bf-design-advent .bf-deal__uvp { color: #dfe9e2; }
 body.bf-design-advent .bf-cat { border-color: #22573a; }
 body.bf-design-advent .bf-cat__img { background: #1b5236; }
 body.bf-design-advent .bf-cat__img--empty { color: #2a6345; }
