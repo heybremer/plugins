@@ -710,6 +710,7 @@
 
     function showRequiredProgress() {
       if (!statusDiv || statusDiv.querySelector('.is-loading')) return;
+      if (noSerieActive) { statusDiv.innerHTML = ''; return; }
       var values = requiredValues();
       var selected = values.filter(function (value) { return !!String(value || '').trim(); }).length;
       statusDiv.innerHTML = '<span class="fk-micro-required-status">'
@@ -1007,7 +1008,20 @@
       return !!state.sitz;
     }
 
+    var noSerieActive = false;
+    function toggleNoSerieFields(noSerie) {
+      if (isPkw) return;
+      var hide = !!noSerie;
+      noSerieActive = hide;
+      [selSerie && selSerie.closest('.fk-micro-serie-field'), selBasis && selBasis.closest('.fk-micro-field')]
+        .forEach(function (field) { if (field) field.style.display = hide ? 'none' : ''; });
+      if (selBasis) selBasis.required = !hide;
+      if (selSerie) selSerie.required = !hide;
+      if (statusDiv && hide) statusDiv.innerHTML = '';
+    }
+
     function loadSeries() {
+      toggleNoSerieFields(false);
       if (!canLoadSeries()) {
         clearSeriesLoading();
         toggleAnfrageForm(false);
@@ -1085,6 +1099,12 @@
           toggleAnfrageForm(!serieVals.length);
 
           selSerie.disabled = false;
+          if (!serieVals.length) {
+            state.serie = '';
+            updateSelectionMarks();
+            toggleNoSerieFields(true);
+            return;
+          }
           var selectedSerie = String(selSerie.value || '');
           if (selectedSerie || !keepSerie) {
             state.serie = selectedSerie;
