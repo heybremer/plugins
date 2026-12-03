@@ -869,6 +869,7 @@
           var vals = uniqSorted((Array.isArray(data) ? data : []).map(function (r) { return r && r.value ? r.value : ''; }));
           fillSelect(selBasis, vals, keepIfListed(vals, state.basis));
           state.basis = String(selBasis.value || '');
+          toggleAnfrageForm(!vals.length);
         })
         .catch(function () { fillSelect(selBasis, [], ''); });
     }
@@ -1009,6 +1010,7 @@
     function loadSeries() {
       if (!canLoadSeries()) {
         clearSeriesLoading();
+        toggleAnfrageForm(false);
         if (!isPkw && state.serie) {
           fillSelect(selSerie, [state.serie], state.serie);
           selSerie.disabled = false;
@@ -1024,6 +1026,7 @@
       selSerie.disabled = true;
       fillSelect(selSerie, [], '');
       if (gridSerie) gridSerie.innerHTML = '';
+      toggleAnfrageForm(false);
       seriesCache = [];
       showSeriesLoading();
       var p = isPkw ? optionsParams({}) : { sitz: state.sitz };
@@ -1079,6 +1082,7 @@
           if (!serieVals.length && gridSerie) {
             gridSerie.innerHTML = '<div class="fk-micro-serie-empty">Für diese Auswahl sind keine Serien verfügbar.</div>';
           }
+          toggleAnfrageForm(!serieVals.length);
 
           selSerie.disabled = false;
           var selectedSerie = String(selSerie.value || '');
@@ -1121,6 +1125,80 @@
       } else {
         statusDiv.innerHTML = '';
       }
+    }
+
+    var anfrageBox = null;
+    function buildAnfrageForm() {
+      var host = root;
+      anfrageBox = document.createElement('div');
+      anfrageBox.className = 'fk-micro-anfrage';
+      anfrageBox.hidden = true;
+      anfrageBox.innerHTML =
+        '<div class="fk-micro-anfrage-text">'
+        + '<p><strong>Kein passender Sitzbezug im Konfigurator gefunden?</strong></p>'
+        + '<p>Kein Problem! Wir sind auf maßgefertigte Schonbezüge spezialisiert und können Sitzbezüge für nahezu jedes Fahrzeug individuell anfertigen.</p>'
+        + '<p>Senden Sie uns einfach einige Bilder Ihrer Vordersitze über den Bilderupload und hinterlassen Sie Ihre Telefonnummer.</p>'
+        + '<p>Falls Sie auch Interesse an Schonbezügen für die hinteren Sitzbänke haben, senden Sie uns bitte zusätzlich auch Bilder der Rücksitze.</p>'
+        + '<p>Unser Team prüft Ihre Sitze und meldet sich anschließend persönlich bei Ihnen, um die passenden Schonbezüge für Ihr Fahrzeug zu planen.</p>'
+        + '</div>'
+        + '<form class="fk-micro-anfrage-form" method="post" action="#" enctype="multipart/form-data">'
+        + '<div class="fk-micro-anfrage-field"><label>Telefon <span class="fk-required">*</span></label><input type="tel" name="phone" required placeholder="z.B. 0123 456789"></div>'
+        + '<div class="fk-micro-anfrage-row">'
+        + '<div class="fk-micro-anfrage-field"><label>Vorname <span class="fk-required">*</span></label><input type="text" name="vorname" required placeholder="Vorname"></div>'
+        + '<div class="fk-micro-anfrage-field"><label>Nachname <span class="fk-required">*</span></label><input type="text" name="nachname" required placeholder="Nachname"></div>'
+        + '</div>'
+        + '<div class="fk-micro-anfrage-field"><label>E-Mail <span class="fk-required">*</span></label><input type="email" name="email" required placeholder="ihre@email.de"></div>'
+        + '<div class="fk-micro-anfrage-field"><label>Nachricht / Hinweise</label><textarea name="message" rows="3" placeholder="Zusätzliche Informationen zu Ihrem Fahrzeug oder Ihren Wünschen"></textarea></div>'
+        + '<div class="fk-micro-anfrage-field"><label>Bilder Ihrer Sitze (Vorder- und ggf. Rücksitze)</label><input type="file" name="images[]" accept="image/*" multiple></div>'
+        + '<div class="fk-micro-anfrage-msg" aria-live="polite"></div>'
+        + '<button type="submit" class="btn btn-primary">Anfrage absenden</button>'
+        + '</form>';
+      host.appendChild(anfrageBox);
+
+      var form = anfrageBox.querySelector('form');
+      var msg = anfrageBox.querySelector('.fk-micro-anfrage-msg');
+      var submitBtn = form.querySelector('button[type="submit"]');
+      function showMsg(ok, text) {
+        msg.className = 'fk-micro-anfrage-msg ' + (ok ? 'is-ok' : 'is-error');
+        msg.textContent = text;
+      }
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var fd = new FormData(form);
+        var parts = [];
+        if (!isPkw && state.typ) parts.push('Fahrzeugtyp: ' + state.typ);
+        if (state.hersteller) parts.push('Fahrzeug-Marke: ' + state.hersteller);
+        if (!isPkw && state.basis) parts.push('Wohnmobil-Fahrgestell: ' + state.basis);
+        if (state.modell) parts.push('Fahrzeug-Modell: ' + state.modell);
+        if (state.baujahr) parts.push('Baujahr: ' + state.baujahr);
+        if (!isPkw && state.sitz) parts.push('Sitz: ' + (SEAT_NAMES[state.sitz] || state.sitz));
+        var body = parts.join('\n');
+        var note = String(fd.get('message') || '').trim();
+        if (note) body += '\n\n--- Nachricht / Hinweise ---\n' + note;
+        fd.set('body', body);
+
+        submitBtn.disabled = true;
+        fetch(baseUrl() + '/fk-anfrage', { method: 'POST', body: fd, credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (data && data.ok) {
+              form.reset();
+              showMsg(true, 'Vielen Dank! Ihre Anfrage ist eingegangen. Wir werden uns schnellstmöglich mit Ihnen in Verbindung setzen.');
+            } else {
+              showMsg(false, (data && data.msg) || 'Die Anfrage konnte nicht gesendet werden.');
+            }
+          })
+          .catch(function () {
+            showMsg(false, 'Es ist ein Fehler beim Senden der Anfrage aufgetreten.');
+          })
+          .then(function () { submitBtn.disabled = false; });
+      });
+    }
+
+    function toggleAnfrageForm(show) {
+      if (!show && !anfrageBox) return;
+      if (!anfrageBox) buildAnfrageForm();
+      anfrageBox.hidden = !show;
     }
 
     function renderSeriesGrid(serieVals) {
@@ -1277,9 +1355,12 @@
           .then(function (target) {
             if (target) {
               window.location.assign(appendSelectionToUrl(target));
-            } else if (statusDiv) {
+              return;
+            }
+            if (statusDiv) {
               statusDiv.innerHTML = '<span class="fk-micro-no-result">Keine passenden Produkte für diese Kombination gefunden.</span>';
             }
+            toggleAnfrageForm(true);
           });
         return;
       }
@@ -1290,10 +1371,12 @@
         if (statusDiv) {
           statusDiv.innerHTML = '<span class="fk-micro-no-result">Keine passenden Produkte für diese Kombination gefunden.</span>';
         }
+        toggleAnfrageForm(true);
       }
     }
 
     function resetDownstream(fromKey) {
+      toggleAnfrageForm(false);
       // clear keys + selects after a change
       var order = isPkw
         ? ['typ', 'hersteller', 'basis', 'modell', 'baujahr', 'sitz', 'serie']

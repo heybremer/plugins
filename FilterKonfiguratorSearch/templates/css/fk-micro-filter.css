@@ -771,3 +771,53 @@
   top: 0;
   left: 0;
 }
+
+/* Maßanfertigung-Anfrage (keine Serie gefunden) */
+.fk-micro-anfrage {
+  margin-top: .75rem;
+  padding: .75rem;
+  border: 1px solid rgba(0, 0, 0, .1);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, .02);
+  font-size: .875rem;
+}
+.fk-micro-anfrage[hidden] {
+  display: none;
+}
+.fk-micro-anfrage-text p {
+  margin: 0 0 .4rem;
+}
+.fk-micro-anfrage-field {
+  margin-bottom: .5rem;
+}
+.fk-micro-anfrage-field label {
+  display: block;
+  margin-bottom: .2rem;
+  font-weight: 600;
+}
+.fk-micro-anfrage-field input,
+.fk-micro-anfrage-field textarea {
+  width: 100%;
+  padding: .35rem .5rem;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+}
+.fk-micro-anfrage-field input[type="file"] {
+  border: 0;
+  padding: 0;
+}
+.fk-micro-anfrage-row {
+  display: flex;
+  gap: .5rem;
+}
+.fk-micro-anfrage-row > .fk-micro-anfrage-field {
+  flex: 1 1 0;
+}
+.fk-micro-anfrage-msg.is-ok {
+  color: #1e7e34;
+  margin-bottom: .5rem;
+}
+.fk-micro-anfrage-msg.is-error {
+  color: #c82333;
+  margin-bottom: .5rem;
+}
