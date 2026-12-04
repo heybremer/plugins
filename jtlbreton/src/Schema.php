@@ -159,7 +159,7 @@ final class Schema
                     'id'        => 'id',
                     'kind'      => 'str:32',
                     'status'    => 'str:16',
-                    'cursor'    => 'text',
+                    'pos'       => 'text',
                     'started'   => 'dt',
                     'heartbeat' => 'dt',
                     'finished'  => 'dt',

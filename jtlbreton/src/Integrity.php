@@ -95,7 +95,7 @@ final class Integrity
         return $db->insert(Schema::RUN, [
             'kind'      => 'integrity',
             'status'    => 'running',
-            'cursor'    => json_encode(['scopes' => $this->scopes(), 'i' => 0, 'phase' => 'list']),
+            'pos'       => json_encode(['scopes' => $this->scopes(), 'i' => 0, 'phase' => 'list']),
             'started'   => T::fmt($now),
             'heartbeat' => T::fmt($now),
         ]);
@@ -112,7 +112,7 @@ final class Integrity
         }
         $db     = $this->store->db();
         $runId  = (int)$run['id'];
-        $cur    = json_decode((string)$run['cursor'], true);
+        $cur    = json_decode((string)$run['pos'], true);
         $scopes = $cur['scopes'];
         $limit  = $this->settings->int('batch_files');
         while (microtime(true) < $deadline && ($maxBatches === null || $maxBatches-- > 0)) {
@@ -153,7 +153,7 @@ final class Integrity
                     $db->commit($tx);
                 }
             }
-            $db->update(Schema::RUN, ['cursor' => json_encode($cur), 'heartbeat' => T::fmt(time())], ['id' => $runId]);
+            $db->update(Schema::RUN, ['pos' => json_encode($cur), 'heartbeat' => T::fmt(time())], ['id' => $runId]);
         }
 
         return false;
@@ -283,7 +283,7 @@ final class Integrity
             return null;
         }
         $runId  = (int)$run['id'];
-        $scopes = json_decode((string)$run['cursor'], true)['scopes'] ?? [];
+        $scopes = json_decode((string)$run['pos'], true)['scopes'] ?? [];
         $out    = [];
         foreach ($scopes as $sc) {
             $out[] = $this->compareScope($runId, $sc);
@@ -491,7 +491,7 @@ final class Integrity
         }
         $runId = (int)$run['id'];
         $sc    = null;
-        foreach (json_decode((string)$run['cursor'], true)['scopes'] ?? [] as $s) {
+        foreach (json_decode((string)$run['pos'], true)['scopes'] ?? [] as $s) {
             if ($s['scope'] === $scope) {
                 $sc = $s;
             }
