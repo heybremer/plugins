@@ -1,0 +1,15 @@
+{
+    "updated": "",
+    "note": "Für JTL-Shop und JTL-Plugins gibt es keine maschinenlesbare offizielle Sicherheitsquelle. Einträge nur aus geprüften Quellen (JTL-Sicherheitshinweise, CVE/NVD, Herstellerhinweis) mit URL und Datum eintragen. Ohne Eintrag zeigt JTLBreton „Unbekannt“.",
+    "schema": {
+        "component": "jtl-shop | plugin:<PluginID> | template:<Name>",
+        "id": "z. B. CVE-JJJJ-NNNNN oder Hersteller-ID",
+        "title": "Kurzbeschreibung",
+        "severity": "kritisch | hoch | mittel | niedrig",
+        "source": "Herausgeber der Meldung",
+        "url": "https://… (Pflicht)",
+        "published": "JJJJ-MM-TT",
+        "affected": [{"introduced": "5.0.0", "fixed": "5.x.y"}]
+    },
+    "entries": []
+}

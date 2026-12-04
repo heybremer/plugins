@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jtlshopplugin>
+    <Name>JTLBreton Sicherheitsmonitor</Name>
+    <Description>Passive Sicherheitsüberwachung: Verdachtsfälle (Admin-Logins, Rechte, Datenabrufe), bekannte Schwachstellen, Konfiguration und Dateiintegrität. Liest nur, ändert nichts.</Description>
+    <Author>Bremer-Sitzbezüge GmbH</Author>
+    <URL>https://bremer-sitzbezuege.de</URL>
+    <XMLVersion>100</XMLVersion>
+    <ShopVersion>5.6.0</ShopVersion>
+    <PluginID>jtlbreton</PluginID>
+    <CreateDate>2026-12-04</CreateDate>
+    <Version>1.0.0</Version>
+    <Install>
+        <Adminmenu>
+            <Customlink sort="1">
+                <Name>Sicherheitszentrale</Name>
+                <Filename>dashboard.php</Filename>
+            </Customlink>
+        </Adminmenu>
+    </Install>
+</jtlshopplugin>
