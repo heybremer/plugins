@@ -10,6 +10,7 @@ use Plugin\jtlbreton\src\Env;
 use Plugin\jtlbreton\src\EventStore;
 use Plugin\jtlbreton\src\ExpectedJobs;
 use Plugin\jtlbreton\src\FindingStore;
+use Plugin\jtlbreton\src\Report;
 use Plugin\jtlbreton\src\RuleEngine;
 use Plugin\jtlbreton\src\Scanner;
 use Plugin\jtlbreton\src\Schema;
@@ -65,6 +66,19 @@ if ($jbAct !== '') {
             return $ok;
         };
         switch ($jbAct) {
+            case 'pdf_report':
+                $pdf = Report::build($jbScanner, $jbNow, $jbActor);
+                $jbScanner->store->audit($jbNow, $jbActor, 'report_pdf', 'Sicherheitsbericht', strlen($pdf) . ' Bytes');
+                while (ob_get_level() > 0) {
+                    ob_end_clean();
+                }
+                header('Content-Type: application/pdf');
+                header('Content-Disposition: attachment; filename="' . Report::filename($jbNow) . '"');
+                header('Content-Length: ' . strlen($pdf));
+                header('Cache-Control: no-store, private');
+                header('X-Content-Type-Options: nosniff');
+                echo $pdf;
+                exit;
             case 'scan_now':
                 $r       = $jbScanner->step($jbNow, 15.0, ['force_checks' => true]);
                 $jbMsg[] = $r['message'] . ($r['created'] ? ' ' . count($r['created']) . ' neue Verdachtsfälle.' : '');
@@ -209,10 +223,16 @@ $jbTabs = [
 <?= jb_style() ?>
 <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
     <h2 class="mb-2">JTLBreton Sicherheitszentrale</h2>
-    <form method="post" class="mb-2">
-        <?= Form::getTokenInput() ?><input type="hidden" name="jbAction" value="scan_now">
-        <button class="btn btn-primary" type="submit">Jetzt prüfen</button>
-    </form>
+    <div class="d-flex mb-2">
+        <form method="post" class="mr-2">
+            <?= Form::getTokenInput() ?><input type="hidden" name="jbAction" value="pdf_report">
+            <button class="btn btn-outline-secondary" type="submit">Bericht als PDF</button>
+        </form>
+        <form method="post">
+            <?= Form::getTokenInput() ?><input type="hidden" name="jbAction" value="scan_now">
+            <button class="btn btn-primary" type="submit">Jetzt prüfen</button>
+        </form>
+    </div>
 </div>
 <?php foreach ($jbErr as $m): ?><div class="alert alert-danger"><?= jb_h($m) ?></div><?php endforeach; ?>
 <?php foreach ($jbMsg as $m): ?><div class="alert alert-success"><?= jb_h($m) ?></div><?php endforeach; ?>
