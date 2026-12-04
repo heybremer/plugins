@@ -37,6 +37,8 @@ class Bootstrap extends Bootstrapper
     /** @var array<string, mixed>|null */
     private ?array $settings = null;
 
+    private ?DiscountService $svc = null;
+
     public function boot(Dispatcher $dispatcher): void
     {
         parent::boot($dispatcher);
@@ -139,7 +141,7 @@ class Bootstrap extends Bootstrapper
 
     private function render(JTLSmarty $smarty, $doc): void
     {
-        if ($this->noPct()) {
+        if ($this->noPct() && !$this->productPageShowsPct($smarty)) {
             $this->stripPriceClaims($doc);
         }
         $body = $doc->find('body')->eq(0);
@@ -170,7 +172,7 @@ class Bootstrap extends Bootstrapper
             . ($this->noPct() ? ' bf-no-pct' : '');
 
         $series = $svc->getMeta('series_json');
-        if ($series === '') {
+        if ($series === '' || !\str_contains($series, '"showMax"')) {
             $series = (string)\json_encode($svc->buildSeriesMap());
             $svc->setMeta('series_json', $series);
         }
@@ -247,6 +249,7 @@ class Bootstrap extends Bootstrapper
             'slug'        => $d['slug'],
             'deal'        => $d['deal'],
             'max'         => self::fmtPct($max),
+            'pctMax'      => self::fmtPct($this->shownMax($max)),
             'endIso'      => $endTs > 0 && (int)($s['countdown'] ?? 1) === 1 ? \date('c', $endTs) : '',
             'topText'     => $this->topText((string)$s['topText'], $max),
             'noPct'       => $this->noPct(),
@@ -358,9 +361,9 @@ class Bootstrap extends Bootstrapper
         $uvp      = $net === 0 && $uvpValue > $newPrice && (string)(Shop::getSettingValue(\CONF_ARTIKELDETAILS, 'artikeldetails_uvp_anzeigen') ?? 'N') === 'Y'
             ? Preise::getLocalizedPriceString($uvpValue)
             : '';
-        $showPct  = !$this->noPct();
+        $showPct  = $this->showsPctFor([(int)($product->kArtikel ?? 0), $id]);
         $refLabel = '';
-        if ((int)($this->getSettings()['hidePct'] ?? 0) === DiscountService::PCT_LOW30) {
+        if (!$showPct && (int)($this->getSettings()['hidePct'] ?? 0) === DiscountService::PCT_LOW30) {
             [$showPct, $real, $oldPrice, $oldLoc] = $this->lowest30Claim($product, $cg, $net, $newPrice);
             $refLabel = 'Niedrigster Preis der letzten 30 Tage';
         }
@@ -411,7 +414,7 @@ class Bootstrap extends Bootstrapper
         $db     = Shop::Container()->getDB();
         $langID = (int)Shop::getLanguageID();
         $rows   = $db->getObjects(
-            'SELECT r.kKategorie, r.fRabatt,
+            'SELECT r.kKategorie, r.fRabatt, r.nShowPct,
                     COALESCE(NULLIF(ks.cName, ""), k.cName) AS cName,
                     s.cSeo, kp.cPfad
                FROM ' . DiscountService::T_RULE . ' r
@@ -464,6 +467,7 @@ class Bootstrap extends Bootstrapper
                 'url'  => $url,
                 'img'  => $img,
                 'pct'  => self::fmtPct((float)$r->fRabatt),
+                'showPct' => !$this->noPct() || (int)($r->nShowPct ?? 0) === 1,
             ];
         }
 
@@ -825,6 +829,7 @@ class Bootstrap extends Bootstrapper
                     ? (string)($item->cName[Shop::getLanguageCode()] ?? \reset($item->cName))
                     : (string)($item->Artikel->cName ?? ''),
                 'pct'  => $p,
+                'show' => $this->showsPctFor([$own, $parent]),
             ];
         }
 
@@ -875,7 +880,9 @@ class Bootstrap extends Bootstrapper
                 if ($url !== '') {
                     $byUrl[$url] = $info;
                 }
-                $total += $info['save'];
+                if ($info['show']) {
+                    $total += $info['save'];
+                }
             }
 
             // Warenkorb-Seite: Zuordnung über anzahl[<Positionsindex>]
@@ -924,7 +931,7 @@ class Bootstrap extends Bootstrapper
                 }
             }
 
-            if ($total >= 0.01 && !$this->noPct()) {
+            if ($total >= 0.01) {
                 $loc = Preise::getLocalizedPriceString($total);
                 $box = $doc->find('.basket-summary .card-body')->eq(0);
                 if ($box->length > 0 && $box->find('.bf-cart-savings')->length < 1) {
@@ -966,6 +973,7 @@ class Bootstrap extends Bootstrapper
             'old'  => $old,
             'unit' => $unit,
             'save' => $old > $unit ? ($old - $unit) * (float)($item->nAnzahl ?? 1) : 0.0,
+            'show' => !empty($deal['show']),
         ];
     }
 
@@ -994,7 +1002,7 @@ class Bootstrap extends Bootstrapper
         }
         $badge = '<div class="bf-cart-badge"><span class="bf-cart-badge__tag">' . $this->tag() . '</span>'
             . '<span class="bf-cart-badge__pct">' . $this->badgeText($info) . '</span>';
-        if ($info['old'] > $info['unit'] && !$this->noPct()) {
+        if ($info['old'] > $info['unit'] && $info['show']) {
             $badge .= '<span class="bf-cart-badge__old">statt <del>'
                 . Preise::getLocalizedPriceString($info['old']) . '</del></span>'
                 . '<span class="bf-cart-badge__save">Du sparst <strong>'
@@ -1023,7 +1031,7 @@ class Bootstrap extends Bootstrapper
      */
     private function badgeText(array $info): string
     {
-        return $this->noPct()
+        return empty($info['show'])
             ? \htmlspecialchars((string)$this->design()['short'], \ENT_QUOTES, 'UTF-8')
             : '-' . $info['pct'] . '%';
     }
@@ -1078,6 +1086,28 @@ class Bootstrap extends Bootstrapper
     }
 
     /**
+     * Prozente für diese Artikel zeigen: global erlaubt oder Kategorie-Regel mit „Prozente anzeigen“.
+     *
+     * @param int[] $productIDs
+     */
+    private function showsPctFor(array $productIDs): bool
+    {
+        return !$this->noPct()
+            || $this->service()->showsPctForProducts($productIDs, (int)Frontend::getCustomerGroup()->getID());
+    }
+
+    private function productPageShowsPct(JTLSmarty $smarty): bool
+    {
+        if (Shop::getPageType() !== \PAGE_ARTIKEL) {
+            return false;
+        }
+        $product = $smarty->getTemplateVars('Artikel');
+
+        return \is_object($product)
+            && $this->showsPctFor([(int)($product->kArtikel ?? 0), (int)($product->kVaterArtikel ?? 0)]);
+    }
+
+    /**
      * Ersparnis nur gegenüber dem niedrigsten Preis der 30 Tage vor Aktionsbeginn.
      *
      * @return array{0: bool, 1: float, 2: float, 3: string} [anzeigen, Prozent, Referenzpreis, Referenzpreis formatiert]
@@ -1109,9 +1139,15 @@ class Bootstrap extends Bootstrapper
         }
     }
 
+    private function shownMax(float $max): float
+    {
+        return $this->noPct() ? $this->service()->maxShownDiscount() : $max;
+    }
+
     private function topText(string $text, float $max): string
     {
-        if (!$this->noPct()) {
+        $max = $this->shownMax($max);
+        if ($max > 0) {
             return \str_replace('{max}', self::fmtPct($max), $text);
         }
         if (\str_contains($text, '{max}')) {
@@ -1123,7 +1159,7 @@ class Bootstrap extends Bootstrapper
 
     private function service(): DiscountService
     {
-        return new DiscountService(Shop::Container()->getDB());
+        return $this->svc ??= new DiscountService(Shop::Container()->getDB());
     }
 
     /**

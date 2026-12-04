@@ -118,10 +118,10 @@ if ($action !== '' && Form::validateToken()) {
             } else {
                 foreach ($ids as $cat) {
                     $db->executeQueryPrepared(
-                        'INSERT INTO ' . DiscountService::T_RULE . ' (kKategorie, fRabatt, nInclSub, nActive)
-                         VALUES (:k, :p, :s, 1)
-                         ON DUPLICATE KEY UPDATE fRabatt = VALUES(fRabatt), nInclSub = VALUES(nInclSub), nActive = 1',
-                        ['k' => $cat, 'p' => \round($pct, 2), 's' => !empty($_POST['nInclSub']) ? 1 : 0]
+                        'INSERT INTO ' . DiscountService::T_RULE . ' (kKategorie, fRabatt, nInclSub, nActive, nShowPct)
+                         VALUES (:k, :p, :s, 1, :sp)
+                         ON DUPLICATE KEY UPDATE fRabatt = VALUES(fRabatt), nInclSub = VALUES(nInclSub), nActive = 1, nShowPct = VALUES(nShowPct)',
+                        ['k' => $cat, 'p' => \round($pct, 2), 's' => !empty($_POST['nInclSub']) ? 1 : 0, 'sp' => !empty($_POST['nShowPct']) ? 1 : 0]
                     );
                 }
                 $r     = $svc->applyAll();
@@ -143,8 +143,14 @@ if ($action !== '' && Form::validateToken()) {
                     continue;
                 }
                 $db->executeQueryPrepared(
-                    'UPDATE ' . DiscountService::T_RULE . ' SET fRabatt = :p, nInclSub = :s, nActive = :a WHERE kRule = :id',
-                    ['p' => \round($pct, 2), 's' => !empty($row['nInclSub']) ? 1 : 0, 'a' => !empty($row['nActive']) ? 1 : 0, 'id' => $id]
+                    'UPDATE ' . DiscountService::T_RULE . ' SET fRabatt = :p, nInclSub = :s, nActive = :a, nShowPct = :sp WHERE kRule = :id',
+                    [
+                        'p'  => \round($pct, 2),
+                        's'  => !empty($row['nInclSub']) ? 1 : 0,
+                        'a'  => !empty($row['nActive']) ? 1 : 0,
+                        'sp' => !empty($row['nShowPct']) ? 1 : 0,
+                        'id' => $id,
+                    ]
                 );
             }
             $r     = $svc->applyAll();
@@ -316,6 +322,10 @@ $lastApply = $svc->getMeta('last_apply');
                         <input type="checkbox" class="custom-control-input" id="bfSub" name="nInclSub" value="1" checked>
                         <label class="custom-control-label" for="bfSub">inkl. Unterkategorien</label>
                     </div>
+                    <div class="custom-control custom-checkbox">
+                        <input type="checkbox" class="custom-control-input" id="bfShowPct" name="nShowPct" value="1">
+                        <label class="custom-control-label" for="bfShowPct">Prozente anzeigen</label>
+                    </div>
                 </div>
                 <div class="col-md-2 mb-2">
                     <button class="btn btn-primary btn-block" type="submit">Für Auswahl speichern</button>
@@ -376,7 +386,7 @@ $lastApply = $svc->getMeta('last_apply');
                     <input type="hidden" name="bfAction" value="saveRules">
                     <table class="table table-sm">
                         <thead>
-                        <tr><th>Kategorie</th><th>Rabatt %</th><th>Unterkat.</th><th>Aktiv</th><th>Löschen</th></tr>
+                        <tr><th>Kategorie</th><th>Rabatt %</th><th>Unterkat.</th><th title="Prozente trotz ausgeblendeter Preisangaben zeigen">Prozente zeigen</th><th>Aktiv</th><th>Löschen</th></tr>
                         </thead>
                         <tbody>
                         <?php foreach ($rules as $r) { $id = (int)$r->kRule; ?>
@@ -384,6 +394,7 @@ $lastApply = $svc->getMeta('last_apply');
                                 <td><?= bf_h($catNames[(int)$r->kKategorie] ?? ('#' . (int)$r->kKategorie)) ?> <small class="text-muted">#<?= (int)$r->kKategorie ?></small></td>
                                 <td><input class="form-control form-control-sm bf-pct" type="number" min="1" max="99" step="0.5" name="rule[<?= $id ?>][fRabatt]" value="<?= bf_h((string)(float)$r->fRabatt) ?>"></td>
                                 <td><input type="checkbox" name="rule[<?= $id ?>][nInclSub]" value="1"<?= (int)$r->nInclSub === 1 ? ' checked' : '' ?>></td>
+                                <td><input type="checkbox" name="rule[<?= $id ?>][nShowPct]" value="1"<?= (int)($r->nShowPct ?? 0) === 1 ? ' checked' : '' ?>></td>
                                 <td><input type="checkbox" name="rule[<?= $id ?>][nActive]" value="1"<?= (int)$r->nActive === 1 ? ' checked' : '' ?>></td>
                                 <td><input type="checkbox" name="rule[<?= $id ?>][delete]" value="1"></td>
                             </tr>

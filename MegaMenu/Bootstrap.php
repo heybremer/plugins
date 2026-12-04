@@ -209,7 +209,8 @@ class Bootstrap extends Bootstrapper
     {
         $e        = static fn(string $s): string => \htmlspecialchars($s, \ENT_QUOTES, 'UTF-8');
         $children = \array_values(\array_filter($root->getChildren(), static fn($c) => $c instanceof MenuItem));
-        $rootPct  = $this->discountFor($root, $rules, true);
+        $rootDeal = $this->dealFor($root, $rules, true);
+        $rootPct  = $rootDeal[0];
         $img      = $this->representativeImage($root, Image::SIZE_MD, 0, 'm');
         $hasGroup = false;
         foreach ($children as $c) {
@@ -223,7 +224,7 @@ class Bootstrap extends Bootstrapper
             . '<a class="mm-m__hero' . ($rootPct > 0 ? ' mm-m__hero--deal' : '') . '" href="' . $e($root->getURL()) . '">'
             . ($img !== '' ? '<span class="mm-m__hero-img"><img src="' . $e($img) . '" alt="" loading="lazy" decoding="async"></span>' : '')
             . '<span class="mm-m__hero-body">'
-            . ($rootPct > 0 ? '<span class="mm-m__kicker">' . $e($this->deal['label']) . $this->upTo($rootPct) . '</span>' : '')
+            . ($rootPct > 0 ? '<span class="mm-m__kicker">' . $e($this->deal['label']) . $this->upTo($rootDeal) . '</span>' : '')
             . '<span class="mm-m__hero-title">' . $e($root->getName()) . '</span>'
             . '<span class="mm-m__hero-cta">Alle anzeigen →</span></span></a>';
 
@@ -232,8 +233,9 @@ class Bootstrap extends Bootstrapper
         }
         $first = true;
         foreach ($children as $child) {
-            $pct   = $this->discountFor($child, $rules, true);
-            $badge = $pct > 0 ? '<span class="mm-m__deal">' . $e($this->dealText($pct)) . '</span>' : '';
+            $deal  = $this->dealFor($child, $rules, true);
+            $pct   = $deal[0];
+            $badge = $pct > 0 ? '<span class="mm-m__deal">' . $e($this->dealText($deal)) . '</span>' : '';
             if (!$child->hasChildren()) {
                 $html .= '<a class="mm-m__row" href="' . $e($child->getURL()) . '"><span class="mm-m__row-name">'
                     . $e($child->getName()) . '</span>' . $badge . '<span class="mm-m__chev" aria-hidden="true">›</span></a>';
@@ -266,7 +268,8 @@ class Bootstrap extends Bootstrapper
             }
             $name   = $item->getName();
             $img    = $this->categoryImage($item, Image::SIZE_SM, 'm');
-            $pct    = $this->discountFor($item, $rules, false);
+            $deal   = $this->dealFor($item, $rules, false);
+            $pct    = $deal[0];
             $short  = \trim((string)\preg_replace('/[\s\-]*Serie\s*$/iu', '', $name));
             $visual = $img !== ''
                 ? '<img src="' . $e($img) . '" alt="" loading="lazy" decoding="async">'
@@ -274,7 +277,7 @@ class Bootstrap extends Bootstrapper
             $tiles .= '<a class="mm-m__tile" href="' . $e($item->getURL()) . '">'
                 . '<span class="mm-m__tile-img">' . $visual . '</span>'
                 . '<span class="mm-m__tile-name">' . $e($name) . '</span>'
-                . ($pct > 0 ? '<span class="mm-m__tile-deal">' . $e($this->dealText($pct)) . '</span>' : '')
+                . ($pct > 0 ? '<span class="mm-m__tile-deal">' . $e($this->dealText($deal)) . '</span>' : '')
                 . '</a>';
         }
 
@@ -300,7 +303,8 @@ class Bootstrap extends Bootstrapper
                 $leaves[] = $child;
             }
         }
-        $rootPct = $this->discountFor($root, $rules, true);
+        $rootDeal = $this->dealFor($root, $rules, true);
+        $rootPct  = $rootDeal[0];
 
         $side  = '';
         $panes = '';
@@ -309,8 +313,9 @@ class Bootstrap extends Bootstrapper
         } else {
             $i = 0;
             foreach ($children as $child) {
-                $pct   = $this->discountFor($child, $rules, true);
-                $badge = $pct > 0 ? '<span class="mm-tab__deal">' . $e($this->dealText($pct)) . '</span>' : '';
+                $deal  = $this->dealFor($child, $rules, true);
+                $pct   = $deal[0];
+                $badge = $pct > 0 ? '<span class="mm-tab__deal">' . $e($this->dealText($deal)) . '</span>' : '';
                 $count = $child->hasChildren() ? '<span class="mm-tab__count">' . \count($child->getChildren()) . '</span>' : '';
                 if ($child->hasChildren()) {
                     $side  .= '<a class="mm-tab' . ($i === 0 ? ' is-active' : '') . '" href="' . $e($child->getURL())
@@ -330,7 +335,7 @@ class Bootstrap extends Bootstrapper
         $promo  = '<a class="mm-promo' . ($rootPct > 0 ? ' mm-promo--deal' : '') . '" href="' . $e($isDeal ? $this->deal['url'] : $root->getURL()) . '">'
             . ($img !== '' ? '<span class="mm-promo__img"><img src="' . $e($img) . '" alt="" loading="lazy" decoding="async"></span>' : '')
             . '<span class="mm-promo__body">'
-            . ($rootPct > 0 ? '<span class="mm-promo__kicker">' . $e($this->deal['label']) . $this->upTo($rootPct) . '</span>' : '<span class="mm-promo__kicker">Entdecken</span>')
+            . ($rootPct > 0 ? '<span class="mm-promo__kicker">' . $e($this->deal['label']) . $this->upTo($rootDeal) . '</span>' : '<span class="mm-promo__kicker">Entdecken</span>')
             . '<span class="mm-promo__title">' . $e($root->getName()) . '</span>'
             . '<span class="mm-promo__cta">' . ($isDeal ? 'Zu den Deals' : 'Alle ansehen') . ' <span aria-hidden="true">→</span></span>'
             . '</span></a>';
@@ -376,7 +381,8 @@ class Bootstrap extends Bootstrapper
             }
             $name  = $item->getName();
             $img   = $this->categoryImage($item, Image::SIZE_SM, 'd');
-            $pct   = $this->discountFor($item, $rules, false);
+            $deal  = $this->dealFor($item, $rules, false);
+            $pct   = $deal[0];
             $short = \trim((string)\preg_replace('/[\s\-]*Serie\s*$/iu', '', $name));
             $visual = $img !== ''
                 ? '<img src="' . $e($img) . '" alt="" loading="lazy" decoding="async">'
@@ -384,7 +390,7 @@ class Bootstrap extends Bootstrapper
             $tiles .= '<a class="mm-tile' . ($pct > 0 ? ' mm-tile--deal' : '') . '" href="' . $e($item->getURL()) . '">'
                 . '<span class="mm-tile__img">' . $visual . '</span>'
                 . '<span class="mm-tile__name">' . $e($name) . '</span>'
-                . ($pct > 0 ? '<span class="mm-tile__deal"><small>' . $e($this->deal['tag']) . '</small>' . $e($this->dealText($pct)) . '</span>' : '')
+                . ($pct > 0 ? '<span class="mm-tile__deal"><small>' . $e($this->deal['tag']) . '</small>' . $e($this->dealText($deal)) . '</span>' : '')
                 . '</a>';
         }
 
@@ -521,7 +527,7 @@ class Bootstrap extends Bootstrapper
                 ];
             }
             $rows = $db->getObjects(
-                'SELECT r.kKategorie, r.fRabatt, r.nInclSub, k.lft, k.rght
+                'SELECT r.*, k.lft, k.rght
                    FROM twomosi_bf_rule r
                    JOIN tkategorie k ON k.kKategorie = r.kKategorie
                   WHERE r.nActive = 1 AND r.fRabatt > 0'
@@ -537,6 +543,7 @@ class Bootstrap extends Bootstrapper
                 'rght' => (int)$r->rght,
                 'pct'  => (float)$r->fRabatt,
                 'sub'  => (int)$r->nInclSub,
+                'show' => (int)($r->nShowPct ?? 0) === 1,
             ];
         }
 
@@ -544,39 +551,49 @@ class Bootstrap extends Bootstrapper
     }
 
     /**
-     * @param list<array{lft:int,rght:int,pct:float,sub:int,id:int}> $rules
+     * @param list<array{lft:int,rght:int,pct:float,sub:int,id:int,show:bool}> $rules
      * @param bool $withDescendants true: höchster Rabatt im gesamten Teilbaum („bis zu“)
+     * @return array{0: float, 1: bool} [höchster Rabatt, Prozent darf angezeigt werden]
      */
-    private function discountFor(MenuItem $item, array $rules, bool $withDescendants): float
+    private function dealFor(MenuItem $item, array $rules, bool $withDescendants): array
     {
-        $max = 0.0;
-        $lft = $item->getLeft();
-        $rgt = $item->getRight();
+        $max  = 0.0;
+        $show = false;
+        $lft  = $item->getLeft();
+        $rgt  = $item->getRight();
         foreach ($rules as $r) {
             $applies = $r['id'] === $item->getID()
                 || ($r['sub'] === 1 && $r['lft'] <= $lft && $r['rght'] >= $rgt)
                 || ($withDescendants && $r['lft'] >= $lft && $r['rght'] <= $rgt);
-            if ($applies && $r['pct'] > $max) {
-                $max = $r['pct'];
+            if (!$applies) {
+                continue;
+            }
+            $ruleShow = !$this->deal['noPct'] || !empty($r['show']);
+            if ($r['pct'] > $max) {
+                $max  = $r['pct'];
+                $show = $ruleShow;
+            } elseif ($r['pct'] === $max) {
+                $show = $show && $ruleShow;
             }
         }
 
-        return $max;
+        return [$max, $show];
     }
 
-    private function showPct(float $pct): bool
+    /**
+     * @param array{0: float, 1: bool} $deal
+     */
+    private function dealText(array $deal): string
     {
-        return $pct > 0 && !$this->deal['noPct'];
+        return $deal[1] ? '-' . $this->pct($deal[0]) . '%' : $this->deal['short'];
     }
 
-    private function dealText(float $pct): string
+    /**
+     * @param array{0: float, 1: bool} $deal
+     */
+    private function upTo(array $deal): string
     {
-        return $this->deal['noPct'] ? $this->deal['short'] : '-' . $this->pct($pct) . '%';
-    }
-
-    private function upTo(float $pct): string
-    {
-        return $this->showPct($pct) ? ' · bis zu -' . $this->pct($pct) . '%' : '';
+        return $deal[0] > 0 && $deal[1] ? ' · bis zu -' . $this->pct($deal[0]) . '%' : '';
     }
 
     private function pct(float $v): string

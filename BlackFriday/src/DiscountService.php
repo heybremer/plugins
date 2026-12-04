@@ -37,7 +37,7 @@ final class DiscountService
 
     public function ensureSchema(): void
     {
-        $flag = \sys_get_temp_dir() . '/bf_schema_v2_' . \md5(__DIR__ . \DB_NAME);
+        $flag = \sys_get_temp_dir() . '/bf_schema_v3_' . \md5(__DIR__ . \DB_NAME);
         if (self::$schemaEnsured || \is_file($flag)) {
             self::$schemaEnsured = true;
             return;
@@ -91,6 +91,9 @@ final class DiscountService
         $col = $this->db->getSingleObject("SHOW COLUMNS FROM " . self::T_META . " LIKE 'cValue'");
         if ($col !== null && \stripos((string)($col->Type ?? ''), 'text') === false) {
             $this->db->executeQuery('ALTER TABLE ' . self::T_META . ' MODIFY cValue MEDIUMTEXT NULL');
+        }
+        if ($this->db->getSingleObject("SHOW COLUMNS FROM " . self::T_RULE . " LIKE 'nShowPct'") === null) {
+            $this->db->executeQuery('ALTER TABLE ' . self::T_RULE . ' ADD COLUMN nShowPct TINYINT(1) NOT NULL DEFAULT 0');
         }
         if ($this->db->getSingleObject('SELECT kID FROM ' . self::T_SETTINGS . ' LIMIT 1') === null) {
             $ins                  = new \stdClass();
@@ -285,6 +288,62 @@ final class DiscountService
         return (int)($s['hidePct'] ?? self::PCT_SHOW) !== self::PCT_SHOW;
     }
 
+    /** @var array<int, true>|null */
+    private ?array $pctCats = null;
+
+    /**
+     * Regel-Kategorien, deren Prozente trotz ausgeblendeter Preisangaben gezeigt werden.
+     *
+     * @return array<int, true>
+     */
+    public function pctCategories(): array
+    {
+        if ($this->pctCats === null) {
+            $this->pctCats = [];
+            try {
+                foreach ($this->db->getInts(
+                    'SELECT kKategorie FROM ' . self::T_RULE . ' WHERE nActive = 1 AND fRabatt > 0 AND nShowPct = 1',
+                    'kKategorie'
+                ) as $id) {
+                    $this->pctCats[$id] = true;
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
+        return $this->pctCats;
+    }
+
+    public function maxShownDiscount(): float
+    {
+        try {
+            return (float)$this->db->getSingleObject(
+                'SELECT COALESCE(MAX(fRabatt), 0) AS m FROM ' . self::T_RULE . ' WHERE nActive = 1 AND nShowPct = 1'
+            )->m;
+        } catch (\Throwable $e) {
+            return 0.0;
+        }
+    }
+
+    /**
+     * @param int[] $productIDs
+     */
+    public function showsPctForProducts(array $productIDs, int $customerGroupID): bool
+    {
+        $productIDs = \array_values(\array_filter(\array_map('intval', $productIDs)));
+        if ($productIDs === [] || $this->pctCategories() === []) {
+            return false;
+        }
+        $row = $this->db->getSingleObject(
+            'SELECT kKategorie FROM ' . self::T_APPLIED . '
+              WHERE kKundengruppe = :g AND fRabatt > 0 AND kArtikel IN (' . \implode(',', $productIDs) . ')
+           ORDER BY fRabatt DESC LIMIT 1',
+            ['g' => $customerGroupID]
+        );
+
+        return $row !== null && isset($this->pctCategories()[(int)$row->kKategorie]);
+    }
+
     /**
      * Tagesweise niedrigster tatsächlich verlangter Nettopreis je Artikel/Kundengruppe
      * (Grundpreis abzüglich Kategorierabatt bzw. aktiver Sonderpreis), höchstens stündlich.
@@ -413,7 +472,7 @@ final class DiscountService
     public function buildSeriesMap(): array
     {
         $rows = $this->db->getObjects(
-            'SELECT tp.kKategorie AS topID, tp.cName AS topName, c.cName, MAX(r.fRabatt) AS pct
+            'SELECT tp.kKategorie AS topID, tp.cName AS topName, c.cName, MAX(r.fRabatt) AS pct, MIN(r.nShowPct) AS sp
                FROM tkategorie c
          INNER JOIN tkategorie tp ON tp.kOberKategorie = 0 AND c.lft BETWEEN tp.lft AND tp.rght
          INNER JOIN tkategorie rc ON rc.lft <= c.lft AND rc.rght >= c.rght
@@ -423,7 +482,7 @@ final class DiscountService
               WHERE c.cName LIKE "%serie%"
            GROUP BY tp.kKategorie, tp.cName, c.cName'
         );
-        $map = ['pkw' => [], 'wm' => [], 'max' => 0.0];
+        $map = ['pkw' => [], 'wm' => [], 'max' => 0.0, 'show' => ['pkw' => [], 'wm' => []], 'showMax' => 0.0];
         foreach ($rows as $r) {
             $top = \mb_strtolower((string)$r->topName);
             $seg = (int)$r->topID === 19 || \str_contains($top, 'pkw') ? 'pkw'
@@ -432,10 +491,15 @@ final class DiscountService
                 continue;
             }
             $pct = (float)$r->pct;
+            $show = (int)$r->sp === 1;
             foreach (self::seriesKeys((string)$r->cName) as $key) {
                 $map[$seg][$key] = \max($map[$seg][$key] ?? 0.0, $pct);
+                $map['show'][$seg][$key] = $show && ($map['show'][$seg][$key] ?? true);
             }
             $map['max'] = \max($map['max'], $pct);
+            if ($show) {
+                $map['showMax'] = \max($map['showMax'], $pct);
+            }
         }
 
         return $map;

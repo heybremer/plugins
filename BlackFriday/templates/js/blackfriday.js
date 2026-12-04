@@ -85,15 +85,20 @@
         }
         var tiles = document.querySelectorAll('.serie-tile-link[data-serie], .fk-micro-serie-tile[data-serie]');
         Array.prototype.forEach.call(tiles, function (el) {
-            var seg = map[el.getAttribute('data-segment') === 'pkw' ? 'pkw' : 'wm'] || {};
+            var segKey = el.getAttribute('data-segment') === 'pkw' ? 'pkw' : 'wm';
+            var seg = map[segKey] || {};
+            var shows = (map.show && map.show[segKey]) || {};
             var host = el.querySelector('.tile') || el;
             var label = (el.querySelector('.serie-desc, .fk-micro-serie-name') || {}).textContent || '';
             var pct = 0;
+            var show = false;
             serieKeys(el.getAttribute('data-serie'), label).forEach(function (k) {
                 if (seg[k] > pct) {
                     pct = seg[k];
+                    show = !!shows[k];
                 }
             });
+            var noPct = !!window.BF_NOPCT && !show;
             var badge = host.querySelector(':scope > .bf-serie-badge');
             if (pct <= 0) {
                 if (badge) {
@@ -107,10 +112,10 @@
                 badge.className = 'bf-serie-badge';
                 host.insertBefore(badge, host.firstChild);
             }
-            var text = window.BF_NOPCT
+            var text = noPct
                 ? String(window.BF_BADGE || 'Angebot').replace(/[<>&"]/g, '')
                 : '-' + fmt(pct) + '%';
-            badge.classList.toggle('bf-serie-badge--label', !!window.BF_NOPCT);
+            badge.classList.toggle('bf-serie-badge--label', noPct);
             if (badge.getAttribute('data-pct') !== text) {
                 badge.setAttribute('data-pct', text);
                 badge.innerHTML = '<small>' + tag() + '</small>' + text;
@@ -128,11 +133,12 @@
         if (!banner || banner.querySelector('.bf-fk-kicker')) {
             return;
         }
-        var max = window.BF_SERIES && window.BF_SERIES.max ? window.BF_SERIES.max : 0;
+        var map = window.BF_SERIES || {};
+        var max = (window.BF_NOPCT ? map.showMax : map.max) || 0;
         var kicker = document.createElement('div');
         kicker.className = 'bf-fk-kicker';
         kicker.innerHTML = '<span class="bf-fk-kicker__tag">' + tag() + '</span>'
-            + (max > 0 && !window.BF_NOPCT ? '<span class="bf-fk-kicker__pct">bis zu -' + fmt(max) + '%</span>' : '');
+            + (max > 0 ? '<span class="bf-fk-kicker__pct">bis zu -' + fmt(max) + '%</span>' : '');
         banner.insertBefore(kicker, banner.firstChild);
     }
 
